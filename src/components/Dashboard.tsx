@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { FinancialTransaction, AssetLiabilityEntry, LifeLog, BusinessLog, AIDecisionLog } from "../types";
+import { useCurrency } from "../context/CurrencyContext";
+import { formatMoney } from "../utils/currency";
 
 interface DashboardProps {
   financialStats: {
@@ -70,6 +72,7 @@ export default function Dashboard({
   aiDecisions,
   onNavigate 
 }: DashboardProps) {
+  const { primaryCurrency } = useCurrency();
   const [activeChartTab, setActiveChartTab] = useState<"cashflow" | "assets" | "discipline">("cashflow");
   const [hoveredPoint, setHoveredPoint] = useState<{ x: number; y: number; label: string; val: string } | null>(null);
 
@@ -256,10 +259,10 @@ export default function Dashboard({
           </div>
           <div className="my-2">
             <span className="text-3xl font-extrabold text-neutral-900 tracking-tight font-sans block">
-              ${financialStats.netWorth.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              {formatMoney(financialStats.netWorth, primaryCurrency)}
             </span>
             <span className="text-[10.5px] font-sans text-neutral-400 block mt-1">
-              Long-term Liability: <strong className="text-neutral-500 font-semibold">${financialStats.liabilities.toLocaleString()}</strong>
+              Long-term Liability: <strong className="text-neutral-500 font-semibold">{formatMoney(financialStats.liabilities, primaryCurrency)}</strong>
             </span>
           </div>
           <button 
@@ -285,7 +288,7 @@ export default function Dashboard({
                 {financialStats.savingsRate}%
               </span>
               <span className="text-[10.5px] font-sans text-neutral-400 block mt-1">
-                Reserve Bank: <strong className="text-neutral-505 font-semibold">${financialStats.cashAndBanks.toLocaleString()}</strong>
+                Reserve Bank: <strong className="text-neutral-505 font-semibold">{formatMoney(financialStats.cashAndBanks, primaryCurrency)}</strong>
               </span>
             </div>
             
@@ -368,7 +371,7 @@ export default function Dashboard({
               {businessStats.runway} Months
             </span>
             <span className="text-[10.5px] font-sans text-neutral-400 block mt-1">
-              Monthly Inflow: <strong className="text-neutral-600 font-semibold">${businessStats.revenue.toLocaleString()}</strong>
+              Monthly Inflow: <strong className="text-neutral-600 font-semibold">{formatMoney(businessStats.revenue, primaryCurrency)}</strong>
             </span>
           </div>
           <button 
@@ -529,7 +532,7 @@ export default function Dashboard({
                             x: (p.x / 500) * bounds.width,
                             y: (p.y / 140) * bounds.height,
                             label: `Income Logged on ${cashData.daysLabel[idx]}`,
-                            val: `$${cashData.incomePoints[idx].toLocaleString()}`
+                            val: formatMoney(cashData.incomePoints[idx], primaryCurrency)
                           });
                         }
                       }}
@@ -550,7 +553,7 @@ export default function Dashboard({
                             x: (p.x / 500) * bounds.width,
                             y: (p.y / 140) * bounds.height,
                             label: `Expense Logged on ${cashData.daysLabel[idx]}`,
-                            val: `$${cashData.expensePoints[idx].toLocaleString()}`
+                            val: formatMoney(cashData.expensePoints[idx], primaryCurrency)
                           });
                         }
                       }}
@@ -630,7 +633,7 @@ export default function Dashboard({
                       cx={p.x}
                       cy={p.y}
                       r="4.5"
-                      className="fill-white stroke-blue-500 stroke-2 cursor-pointer hover:r-6 hover:fill-blue-500 transition-all"
+                      className="fill-white stroke-blue-500 stroke-2 cursor-pointer hover:r-6 hover:fill-blue-505 transition-all"
                       onClick={(e) => {
                         const bounds = e.currentTarget.parentElement?.getBoundingClientRect();
                         if (bounds) {
@@ -638,7 +641,7 @@ export default function Dashboard({
                             x: (p.x / 500) * bounds.width,
                             y: (p.y / 140) * bounds.height,
                             label: `Net Worth logged in ${nwSeries[idx].label}`,
-                            val: `$${nwSeries[idx].val.toLocaleString()}`
+                            val: formatMoney(nwSeries[idx].val, primaryCurrency)
                           });
                         }
                       }}
@@ -726,7 +729,7 @@ export default function Dashboard({
               <div className="p-4 bg-neutral-50/50 border border-neutral-200/40 rounded-2xl hover:bg-neutral-50 transition-colors">
                 <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest">Liquid Assets Pool</span>
                 <span className="text-lg font-bold text-neutral-900 tracking-tight mt-1 ml-0.5 block">
-                  ${financialStats.cashAndBanks.toLocaleString()}
+                  {formatMoney(financialStats.cashAndBanks, primaryCurrency)}
                 </span>
                 <p className="text-[10.5px] text-neutral-450 mt-1 lines-clamp-2 leading-relaxed">
                   Sum total consolidated across primary banking accounts, physical wallets, and digital cash interfaces.
@@ -741,7 +744,7 @@ export default function Dashboard({
               <div className="p-4 bg-neutral-50/50 border border-neutral-200/40 rounded-2xl hover:bg-neutral-50 transition-colors">
                 <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest">Capital Portfolio Group</span>
                 <span className="text-lg font-bold text-neutral-900 tracking-tight mt-1 ml-0.5 block">
-                  ${financialStats.investments.toLocaleString()}
+                  {formatMoney(financialStats.investments, primaryCurrency)}
                 </span>
                 <p className="text-[10.5px] text-neutral-450 mt-1 lines-clamp-2 leading-relaxed">
                   Allocated wealth across growth holdings, equity indices, digital tokens, and properties.
