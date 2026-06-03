@@ -1,0 +1,6 @@
+{
+  "name": "ONLY NIHAB'S",
+  "description": "A high-fidelity private wealth operating system, AI CFO, startup manager, habit tracker, and predictive digital twin designed exclusively for Nihab.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
