@@ -1,8 +1,58 @@
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
 @import "tailwindcss";
 
+:root {
+  --white: #ffffff;
+  --neutral-50: #ffffff;      /* Perfect pure white background */
+  --neutral-100: #f3f4f6;
+  --neutral-150: #ededed;
+  --neutral-200: #e5e7eb;
+  --neutral-300: #d1d5db;
+  --neutral-400: #9ca3af;
+  --neutral-450: #737373;
+  --neutral-500: #6b7280;
+  --neutral-600: #4b5563;
+  --neutral-700: #374151;
+  --neutral-750: #262626;
+  --neutral-800: #1f2937;
+  --neutral-850: #171d28;
+  --neutral-900: #111827;
+}
+
+.theme-midnight {
+  --white: #0c101f;           /* Card bg */
+  --neutral-50: #060812;      /* Midnight Page body bg */
+  --neutral-100: #151d30;     /* Border / secondary element bg */
+  --neutral-150: #1b263e;
+  --neutral-200: #243353;
+  --neutral-300: #3b5078;
+  --neutral-400: #64748b;
+  --neutral-450: #94a3b8;
+  --neutral-500: #94a3b8;
+  --neutral-600: #cbd5e1;
+  --neutral-700: #e2e8f0;
+  --neutral-750: #f1f5f9;
+  --neutral-800: #f8fafc;
+  --neutral-850: #f8fafc;
+  --neutral-900: #ffffff;
+}
+
 @theme {
   --font-sans: "Times New Roman", Times, "Baskerville Old Face", Baskerville, "Playfair Display", Georgia, serif;
   --font-mono: "Times New Roman", Times, "Baskerville Old Face", Baskerville, "Playfair Display", Georgia, serif;
+  --color-white: var(--white);
+  --color-neutral-50: var(--neutral-50);
+  --color-neutral-100: var(--neutral-100);
+  --color-neutral-150: var(--neutral-150);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+  --color-neutral-400: var(--neutral-400);
+  --color-neutral-450: var(--neutral-450);
+  --color-neutral-500: var(--neutral-500);
+  --color-neutral-600: var(--neutral-600);
+  --color-neutral-700: var(--neutral-700);
+  --color-neutral-750: var(--neutral-750);
+  --color-neutral-800: var(--neutral-800);
+  --color-neutral-850: var(--neutral-850);
+  --color-neutral-900: var(--neutral-900);
 }
-

@@ -52,6 +52,13 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("dashboard");
+  const [theme, setTheme] = useState<"light" | "midnight">(
+    () => (localStorage.getItem("suite_theme") as "light" | "midnight") || "light"
+  );
+
+  useEffect(() => {
+    localStorage.setItem("suite_theme", theme);
+  }, [theme]);
 
   // Real-time Master Streams
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
@@ -200,34 +207,44 @@ export default function App() {
   // Authentication barrier spinner
   if (!authChecked) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center space-y-4">
-        <RefreshCw className="animate-spin text-neutral-800" size={32} />
-        <span className="text-xs text-neutral-800 font-mono tracking-widest uppercase font-bold">Initializing Secure Security Gateways...</span>
+      <div className={theme === "midnight" ? "theme-midnight" : "theme-light"}>
+        <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center space-y-4 text-neutral-900">
+          <RefreshCw className="animate-spin text-neutral-800" size={32} />
+          <span className="text-xs text-neutral-800 font-mono tracking-widest uppercase font-bold">Initializing Secure Security Gateways...</span>
+        </div>
       </div>
     );
   }
 
   // Identity verification screen
   if (!user) {
-    return <Login onAuthSuccess={() => {}} />;
+    return (
+      <div className={theme === "midnight" ? "theme-midnight" : "theme-light"}>
+        <Login onAuthSuccess={() => {}} />
+      </div>
+    );
   }
 
   return (
-    <CurrencyProvider userId={user.uid}>
-      <AppContent 
-        user={user}
-        handleLogout={handleLogout}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        loadingData={loadingData}
-        transactions={transactions}
-        netWorthEntries={netWorthEntries}
-        lifeLogs={lifeLogs}
-        businessLogs={businessLogs}
-        aiDecisions={aiDecisions}
-        aggregated={aggregated}
-      />
-    </CurrencyProvider>
+    <div className={theme === "midnight" ? "theme-midnight font-sans" : "theme-light font-sans"}>
+      <CurrencyProvider userId={user.uid}>
+        <AppContent 
+          user={user}
+          handleLogout={handleLogout}
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          loadingData={loadingData}
+          transactions={transactions}
+          netWorthEntries={netWorthEntries}
+          lifeLogs={lifeLogs}
+          businessLogs={businessLogs}
+          aiDecisions={aiDecisions}
+          aggregated={aggregated}
+          theme={theme}
+          setTheme={setTheme}
+        />
+      </CurrencyProvider>
+    </div>
   );
 }
 
@@ -243,6 +260,8 @@ interface AppContentProps {
   businessLogs: BusinessLog[];
   aiDecisions: AIDecisionLog[];
   aggregated: any;
+  theme: "light" | "midnight";
+  setTheme: (t: "light" | "midnight") => void;
 }
 
 function AppContent({
@@ -256,7 +275,9 @@ function AppContent({
   lifeLogs,
   businessLogs,
   aiDecisions,
-  aggregated
+  aggregated,
+  theme,
+  setTheme
 }: AppContentProps) {
   const { primaryCurrency } = useCurrency();
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -273,7 +294,7 @@ function AppContent({
   }, []);
 
   return (
-    <div className="min-h-screen bg-white text-neutral-900 flex flex-col md:flex-row relative font-sans">
+    <div className="min-h-screen bg-neutral-50 text-neutral-900 flex flex-col md:flex-row relative font-sans transition-colors duration-200">
       
       {/* Dynamic Desktop Sidebar Cockpit - Styled exactly like mockup sidebar */}
       <aside className="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-neutral-200/85 flex flex-col shrink-0 pt-4 pb-4 pr-4 pl-[16px]">
@@ -422,8 +443,34 @@ function AppContent({
           </button>
         </nav>
 
-        {/* Footer logout */}
-        <div className="pt-4 border-t border-neutral-100">
+        {/* Footer logout & Toggle switcher */}
+        <div className="pt-4 border-t border-neutral-100/80 space-y-3">
+          <div className="px-3 py-2 bg-neutral-50/50 border border-neutral-150 rounded-xl flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Theme mode</span>
+            <div className="flex bg-neutral-200/50 p-0.5 rounded-lg border border-neutral-300/30">
+              <button
+                onClick={() => setTheme("light")}
+                className={`px-2 py-0.5 rounded-md text-[9px] font-bold transition-all cursor-pointer ${
+                  theme === "light"
+                    ? "bg-white text-neutral-900 shadow-sm"
+                    : "text-neutral-500 hover:text-neutral-800"
+                }`}
+              >
+                Light
+              </button>
+              <button
+                onClick={() => setTheme("midnight")}
+                className={`px-2 py-0.5 rounded-md text-[9px] font-bold transition-all cursor-pointer ${
+                  theme === "midnight"
+                    ? "bg-neutral-900 text-white shadow-sm"
+                    : "text-neutral-500 hover:text-neutral-300"
+                }`}
+              >
+                Deep
+              </button>
+            </div>
+          </div>
+
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left text-neutral-400 hover:text-red-500 hover:bg-red-50 transition-all cursor-pointer"
