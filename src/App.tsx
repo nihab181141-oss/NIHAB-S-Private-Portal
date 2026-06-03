@@ -153,13 +153,20 @@ export default function App() {
   // --- Real-time Stats Aggregators for Dashboard context ---
   const getAggregatedStats = () => {
     const activeNw = netWorthEntries[0] || null;
+    const lastSnapshotDate = activeNw ? activeNw.date : "0000-00-00";
+
+    // subsequent transaction balance adjustment
+    const subsequentTx = transactions.filter(t => t.date > lastSnapshotDate);
+    const txRunningAdjustment = subsequentTx.reduce((acc, t) => {
+      return t.type === "income" ? acc + t.amount : acc - t.amount;
+    }, 0);
     
     // Financial aggregations
-    const cashVal = activeNw ? (activeNw.cash + activeNw.bankAccounts + activeNw.mobileBanking) : 0;
+    const cashVal = (activeNw ? (activeNw.cash + activeNw.bankAccounts + activeNw.mobileBanking) : 0) + txRunningAdjustment;
     const investVal = activeNw ? activeNw.investments + activeNw.crypto + activeNw.realEstate + activeNw.businessEquity : 0;
     const receiveVal = activeNw ? activeNw.receivables : 0;
     const liabVal = activeNw ? activeNw.liabilities : 0;
-    const nwVal = activeNw ? activeNw.netWorth : 0;
+    const nwVal = (activeNw ? activeNw.netWorth : 0) + txRunningAdjustment;
 
     const totalIncome = transactions.filter(t => t.type === "income").reduce((sum, t) => sum + t.amount, 0);
     const totalExpense = transactions.filter(t => t.type === "expense").reduce((sum, t) => sum + t.amount, 0);
@@ -305,7 +312,7 @@ function AppContent({
               <Target size={16} />
             </div>
             <div>
-              <h1 className="text-sm font-extrabold tracking-tight text-neutral-900 font-sans">NIHAB'S</h1>
+              <h1 className="text-sm font-extrabold tracking-tight text-neutral-900 font-sans">NIHAB'S PORTAL</h1>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="text-[9px] text-neutral-400 font-mono block uppercase tracking-wider">PRIVATE SUITE</span>
                 <span className="text-[8px] px-1.5 py-0.5 font-mono rounded bg-neutral-50 border border-neutral-150 flex items-center gap-1 shrink-0">
@@ -513,11 +520,11 @@ function AppContent({
         )}
 
         {activeTab === "finance-manager" && (
-          <FinanceManager />
+          <FinanceManager userId={user.uid} transactions={transactions} />
         )}
 
         {activeTab === "networth" && (
-          <NetWorth userId={user.uid} />
+          <NetWorth userId={user.uid} transactions={transactions} />
         )}
 
         {activeTab === "businessos" && (

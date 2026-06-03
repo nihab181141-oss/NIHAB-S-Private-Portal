@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { 
   PlusCircle, 
   Trash2, 
@@ -25,6 +25,11 @@ import {
   BookOpen
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { db, handleFirestoreError, OperationType } from "../firebase";
+import { doc, setDoc, deleteDoc } from "firebase/firestore";
+import { useCurrency } from "../context/CurrencyContext";
+import { convertAmount } from "../utils/currency";
+import { FinancialTransaction } from "../types";
 
 export interface LocalFinanceEntry {
   id: string;
@@ -50,10 +55,45 @@ const CURRENCY_OPTIONS = [
   { symbol: "₹", label: "INR (₹)" }
 ];
 
-export default function FinanceManager() {
-  const [entries, setEntries] = useState<LocalFinanceEntry[]>([]);
+const currencySymbolToCode: Record<string, string> = {
+  "৳": "BDT",
+  "$": "USD",
+  "€": "EUR",
+  "£": "GBP",
+  "₹": "INR"
+};
+
+const currencyCodeToSymbol: Record<string, string> = {
+  "BDT": "৳",
+  "USD": "$",
+  "EUR": "€",
+  "GBP": "£",
+  "INR": "₹"
+};
+
+interface FinanceManagerProps {
+  userId: string;
+  transactions: FinancialTransaction[];
+}
+
+export default function FinanceManager({ userId, transactions }: FinanceManagerProps) {
+  const { rates, primaryCurrency } = useCurrency();
   const [isFormOpen, setIsFormOpen] = useState(false);
+
   const [editingEntry, setEditingEntry] = useState<LocalFinanceEntry | null>(null);
+
+  // Map the centralized, real-time firestore transactions to LocalFinanceEntry structure
+  const entries: LocalFinanceEntry[] = (transactions || []).map(t => ({
+    id: t.id,
+    amount: t.originalAmount ?? t.amount,
+    type: t.type,
+    category: t.category,
+    description: t.description || t.notes || "Untitled Transaction",
+    date: t.date,
+    notes: t.notes || "",
+    currencySymbol: currencyCodeToSymbol[t.originalCurrency || "USD"] || "$",
+    createdAt: t.createdAt
+  }));
 
   // Form parameters
   const [amount, setAmount] = useState("");
@@ -72,35 +112,10 @@ export default function FinanceManager() {
   // Success indicator for user actions
   const [actionDone, setActionDone] = useState<string | null>(null);
 
-  // Load from local storage
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("local_finance_manager_entries");
-      if (stored) {
-        // Filter out initial mock IDs to ensure they are deleted on the user's end too
-        let parsed: LocalFinanceEntry[] = JSON.parse(stored);
-        parsed = parsed.filter(e => e.id !== "local_1" && e.id !== "local_2" && e.id !== "local_3");
-        setEntries(parsed);
-        localStorage.setItem("local_finance_manager_entries", JSON.stringify(parsed));
-      } else {
-        setEntries([]);
-        localStorage.setItem("local_finance_manager_entries", JSON.stringify([]));
-      }
-    } catch (e) {
-      console.error("Failed to load local storage finance entries", e);
-    }
-  }, []);
-
-  // Save to local storage helper
-  const saveEntries = (updated: LocalFinanceEntry[]) => {
-    setEntries(updated);
-    localStorage.setItem("local_finance_manager_entries", JSON.stringify(updated));
-  };
-
   // Triggers action success bubble
   const triggerSuccess = (msg: string) => {
     setActionDone(msg);
-    setTimeout(() => setActionDone(null), 3000);
+    setTimeout(() => setActionDone(null), 3050);
   };
 
   const resetForm = () => {
@@ -130,15 +145,19 @@ export default function FinanceManager() {
     setIsFormOpen(true);
   };
 
-  const handleDeleteClick = (id: string) => {
+  const handleDeleteClick = async (id: string) => {
     if (window.confirm("Are you sure you want to delete this entry?")) {
-      const filtered = entries.filter(e => e.id !== id);
-      saveEntries(filtered);
-      triggerSuccess("Entry deleted successfully");
+      try {
+        await deleteDoc(doc(db, "users", userId, "transactions", id));
+        triggerSuccess("Entry deleted successfully");
+      } catch (err: any) {
+        console.error(err);
+        handleFirestoreError(err, OperationType.DELETE, `users/${userId}/transactions/${id}`);
+      }
     }
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const numAmount = parseFloat(amount);
     if (isNaN(numAmount) || numAmount <= 0) {
@@ -154,40 +173,61 @@ export default function FinanceManager() {
       return;
     }
 
+    const currencyCode = currencySymbolToCode[currencySymbol] || "BDT";
+    const convertedAmount = convertAmount(numAmount, currencyCode, primaryCurrency, rates);
+
     if (editingEntry) {
       // Edit mode
-      const updated = entries.map(item => {
-        if (item.id === editingEntry.id) {
-          return {
-            ...item,
-            amount: numAmount,
-            type,
-            category: category.trim(),
-            description: description.trim(),
-            date,
-            notes: notes.trim(),
-            currencySymbol
-          };
-        }
-        return item;
-      });
-      saveEntries(updated);
-      triggerSuccess("Entry updated successfully");
-    } else {
-      // Create mode
-      const newEntry: LocalFinanceEntry = {
-        id: "local_tx_" + Date.now().toString(36) + Math.random().toString(36).substring(2, 5),
-        amount: numAmount,
+      const txId = editingEntry.id;
+      const docRef = doc(db, "users", userId, "transactions", txId);
+
+      const updatedTx: FinancialTransaction = {
+        id: txId,
+        amount: convertedAmount,
+        originalAmount: numAmount,
+        originalCurrency: currencyCode,
         type,
         category: category.trim(),
+        notes: notes.trim(),
         description: description.trim(),
         date,
+        tags: [],
+        createdAt: editingEntry.createdAt || new Date().toISOString()
+      };
+
+      try {
+        await setDoc(docRef, updatedTx);
+        triggerSuccess("Entry updated successfully");
+      } catch (err: any) {
+        console.error(err);
+        handleFirestoreError(err, OperationType.WRITE, `users/${userId}/transactions/${txId}`);
+      }
+    } else {
+      // Create mode
+      const id = "tx_" + Date.now().toString(36) + Math.random().toString(36).substring(2, 5);
+      const docRef = doc(db, "users", userId, "transactions", id);
+
+      const newTx: FinancialTransaction = {
+        id,
+        amount: convertedAmount,
+        originalAmount: numAmount,
+        originalCurrency: currencyCode,
+        type,
+        category: category.trim(),
         notes: notes.trim(),
-        currencySymbol,
+        description: description.trim(),
+        date,
+        tags: [],
         createdAt: new Date().toISOString()
       };
-      saveEntries([newEntry, ...entries]);
-      triggerSuccess("New transaction logged!");
+
+      try {
+        await setDoc(docRef, newTx);
+        triggerSuccess("New transaction logged!");
+      } catch (err: any) {
+        console.error(err);
+        handleFirestoreError(err, OperationType.WRITE, `users/${userId}/transactions/${id}`);
+      }
     }
 
     setIsFormOpen(false);
@@ -492,7 +532,7 @@ export default function FinanceManager() {
                 className="w-full py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <PlusCircle size={14} />
-                <span>{editingEntry ? "Apply Log Changes" : "Commit to Local Storage"}</span>
+                <span>{editingEntry ? "Apply Log Changes" : "Save Transaction"}</span>
               </button>
 
             </form>
@@ -502,10 +542,10 @@ export default function FinanceManager() {
           <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-150 space-y-2">
             <div className="flex items-center gap-1.5">
               <CheckCircle size={13} className="text-neutral-500" />
-              <span className="text-[11px] font-mono font-bold tracking-wider text-neutral-600 uppercase">OFFLINE SECURITY PROTOCOL</span>
+              <span className="text-[11px] font-mono font-bold tracking-wider text-neutral-600 uppercase">INTERCONNECTED SYSTEM ACTIVE</span>
             </div>
             <p className="text-[11px] text-neutral-400 leading-relaxed font-sans">
-              All records compiled on this interface are stored strictly inside your browser's <b>LocalStorage</b> storage sandbox. Zero database connections are triggered, making it instantaneous, privacy-hardened, and resilient against network dropouts.
+              All transactions logged here are stored in your secure <b>Cloud Firestore</b> database. Any changes update your Net Worth history, ledger entries, AI recommendations, and diagnostics in real time across the portal.
             </p>
           </div>
 

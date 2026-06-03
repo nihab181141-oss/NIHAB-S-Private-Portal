@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from "react";
 import { db, OperationType, handleFirestoreError } from "../firebase";
 import { collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, limit } from "firebase/firestore";
-import { AssetLiabilityEntry } from "../types";
+import { AssetLiabilityEntry, FinancialTransaction } from "../types";
 import { 
   DollarSign, 
   Wallet, 
@@ -28,9 +28,10 @@ import { convertAmount, formatMoney, SUPPORTED_CURRENCIES } from "../utils/curre
 
 interface NetWorthProps {
   userId: string;
+  transactions?: FinancialTransaction[];
 }
 
-export default function NetWorth({ userId }: NetWorthProps) {
+export default function NetWorth({ userId, transactions = [] }: NetWorthProps) {
   const { rates, primaryCurrency, inputCurrency } = useCurrency();
   const [history, setHistory] = useState<AssetLiabilityEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,6 +94,17 @@ export default function NetWorth({ userId }: NetWorthProps) {
   }, [userId]);
 
   const activeEntry: AssetLiabilityEntry | null = history[0] || null;
+
+  // Real-time transaction adjustments for subsequent transactions logged after the last baseline snapshot
+  const lastSnapshotDate = activeEntry ? activeEntry.date : "0000-00-00";
+  const subsequentTx = transactions.filter(t => t.date > lastSnapshotDate);
+  const txRunningAdjustment = subsequentTx.reduce((acc, t) => {
+    return t.type === "income" ? acc + t.amount : acc - t.amount;
+  }, 0);
+
+  const displayNetWorth = (activeEntry ? activeEntry.netWorth : 0) + txRunningAdjustment;
+  const displayAssets = (activeEntry ? (activeEntry.netWorth + activeEntry.liabilities) : 0) + txRunningAdjustment;
+  const displayLiabilities = activeEntry ? activeEntry.liabilities : 0;
 
   // Real-time dynamic summation helper with automated translation converting to primary standard
   const computeActiveSums = () => {
@@ -237,7 +249,17 @@ export default function NetWorth({ userId }: NetWorthProps) {
 
   // Asset allocations breakdown for graphics
   const getAllocationData = () => {
-    if (!activeEntry) return [];
+    if (!activeEntry) {
+      if (txRunningAdjustment > 0) {
+        return [
+          { name: "Liquid Cash", val: txRunningAdjustment, color: "bg-emerald-400" }
+        ].map(item => ({
+          ...item,
+          percentage: 100
+        }));
+      }
+      return [];
+    }
     const totalAssets = (
       activeEntry.cash +
       activeEntry.bankAccounts +
@@ -247,12 +269,14 @@ export default function NetWorth({ userId }: NetWorthProps) {
       activeEntry.realEstate +
       activeEntry.businessEquity +
       activeEntry.receivables
-    );
+    ) + txRunningAdjustment;
 
-    if (totalAssets === 0) return [];
+    if (totalAssets <= 0) return [];
+
+    const liquidCashVal = Math.max(0, activeEntry.cash + activeEntry.bankAccounts + activeEntry.mobileBanking + txRunningAdjustment);
 
     return [
-      { name: "Liquid Cash", val: activeEntry.cash + activeEntry.bankAccounts + activeEntry.mobileBanking, color: "bg-emerald-400" },
+      { name: "Liquid Cash", val: liquidCashVal, color: "bg-emerald-400" },
       { name: "Stocks / Bonds", val: activeEntry.investments, color: "bg-cyan-400" },
       { name: "Crypto", val: activeEntry.crypto, color: "bg-amber-400" },
       { name: "Real Estate", val: activeEntry.realEstate, color: "bg-orange-400" },
@@ -273,7 +297,7 @@ export default function NetWorth({ userId }: NetWorthProps) {
         <div>
           <span className="text-xs font-semibold text-neutral-400 uppercase tracking-widest block font-sans">Compounded Private Net Worth</span>
           <span className="text-4xl font-extrabold text-neutral-950 mt-2 block tracking-tight">
-            {formatMoney(activeEntry ? activeEntry.netWorth : 0, primaryCurrency)}
+            {formatMoney(displayNetWorth, primaryCurrency)}
           </span>
           <p className="text-[10px] text-neutral-400 font-mono mt-1.5 uppercase tracking-wider font-bold">
             Reporting Base: {primaryCurrency} | Updated: {activeEntry ? new Date(activeEntry.updatedAt).toLocaleString() : "No baseline snapshots recorded."}
@@ -285,14 +309,14 @@ export default function NetWorth({ userId }: NetWorthProps) {
           <div className="border-l-2 border-emerald-500 pl-4 py-1">
             <span className="text-[10px] font-mono text-neutral-400 block uppercase tracking-wider">Aggregate Asset Base</span>
             <span className="text-xl font-bold text-neutral-900 mt-1 block">
-              {formatMoney(activeEntry ? (activeEntry.netWorth + activeEntry.liabilities) : 0, primaryCurrency)}
+              {formatMoney(displayAssets, primaryCurrency)}
             </span>
           </div>
  
           <div className="border-l-2 border-[#d23f3f] pl-4 py-1">
             <span className="text-[10px] font-mono text-neutral-400 block uppercase tracking-wider">Liability / Debt Ceiling</span>
             <span className="text-xl font-bold text-neutral-900 mt-1 block">
-              {formatMoney(activeEntry ? activeEntry.liabilities : 0, primaryCurrency)}
+              {formatMoney(displayLiabilities, primaryCurrency)}
             </span>
           </div>
         </div>

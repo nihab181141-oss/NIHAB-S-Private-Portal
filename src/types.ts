@@ -60,6 +60,7 @@ export interface FinancialTransaction {
   category: string;
   tags: string[];
   notes: string;
+  description?: string;
   date: string; // YYYY-MM-DD
   createdAt: string;
 }
