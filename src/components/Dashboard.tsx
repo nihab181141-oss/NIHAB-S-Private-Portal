@@ -308,43 +308,46 @@ export default function Dashboard({
       </div>
 
       {/* 2. DAILY BRIEFING SECTION */}
-      <div className="bg-[#fcfcfb] dark:bg-neutral-850/30 border border-neutral-200/50 dark:border-neutral-800/60 rounded-3xl p-6 md:p-8 relative overflow-hidden shadow-[0_4px_24px_rgb(0,0,0,0.01)]">
-        <div className="absolute top-0 left-0 w-1.5 h-full bg-neutral-300 dark:bg-neutral-700" />
+      <div className="bg-emerald-50/50 dark:bg-emerald-950/20 border-2 border-emerald-200 dark:border-emerald-800/60 rounded-3xl p-6 md:p-8 relative overflow-hidden shadow-sm">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-400/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
         
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative z-10">
           <div className="md:col-span-2 space-y-4">
-            <div className="flex items-center gap-2 text-neutral-805 dark:text-neutral-100 font-semibold text-sm font-sans uppercase tracking-wider">
-              <Calendar size={16} className="text-neutral-500" />
+            <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-sm font-sans uppercase tracking-widest">
+              <Calendar size={18} />
               <span>Today's System Briefing</span>
             </div>
             
-            <div className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed space-y-3">
+            <div className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed space-y-3">
               <p>
-                Your private workspace shows high structural discipline. Financial assets are steady with a <strong className="text-neutral-900 dark:text-white font-semibold">{financialStats.savingsRate}% savings rate</strong> this cycle. You have <strong className="text-neutral-900 dark:text-white font-semibold">{formatMoney(financialStats.remainingBudget, primaryCurrency)}</strong> in discretionary buffer.
+                Your private workspace shows high structural discipline. Financial assets are steady with a <strong className="text-emerald-900 dark:text-emerald-100 font-bold bg-emerald-100 dark:bg-emerald-900/50 px-1.5 rounded">{financialStats.savingsRate}% savings rate</strong> this cycle. You have <strong className="text-emerald-900 dark:text-emerald-100 font-bold bg-emerald-100 dark:bg-emerald-900/50 px-1.5 rounded">{formatMoney(financialStats.remainingBudget, primaryCurrency)}</strong> in discretionary buffer.
               </p>
               <p>
-                In your Life OS ledger, the habits average is <strong className="text-neutral-900 dark:text-white font-semibold">{lifeStats.overallLifeScore}/100</strong> with a stable study output of <strong className="text-neutral-905 dark:text-neutral-105 font-semibold">{lifeStats.avgStudy} hours per day</strong>. Your startup runway remains at <strong className="text-neutral-900 dark:text-white font-semibold">{businessStats.runway} months</strong>.
+                In your Life OS ledger, the habits average is <strong className="text-emerald-900 dark:text-emerald-100 font-bold bg-emerald-100 dark:bg-emerald-900/50 px-1.5 rounded">{lifeStats.overallLifeScore}/100</strong> with a stable study output of <strong className="text-emerald-900 dark:text-emerald-100 font-bold bg-emerald-100 dark:bg-emerald-900/50 px-1.5 rounded">{lifeStats.avgStudy} hours per day</strong>. Your startup runway remains at <strong className="text-emerald-900 dark:text-emerald-100 font-bold bg-emerald-100 dark:bg-emerald-900/50 px-1.5 rounded">{businessStats.runway} months</strong>.
               </p>
             </div>
           </div>
 
-          <div className="space-y-4 border-t md:border-t-0 md:border-l border-neutral-150 dark:border-neutral-800/80 md:pl-8 pt-4 md:pt-0">
-            <span className="text-xs font-mono tracking-wider uppercase text-neutral-450 dark:text-neutral-400 block font-bold">
+          <div className="space-y-4 border-t md:border-t-0 md:border-l border-emerald-200 dark:border-emerald-800/80 md:pl-8 pt-4 md:pt-0">
+            <span className="text-xs font-mono tracking-wider uppercase text-emerald-600 dark:text-emerald-400 block font-bold">
               DAILY ACTION LEDGER
             </span>
             <div className="space-y-3">
               {todoList.map(todo => (
                 <label 
                   key={todo.id} 
-                  className="flex items-start gap-3 text-xs text-neutral-600 dark:text-neutral-400 cursor-pointer select-none"
+                  className="flex items-start gap-3 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer select-none group"
                 >
-                  <input 
-                    type="checkbox" 
-                    checked={todo.checked}
-                    onChange={() => toggleTodo(todo.id)}
-                    className="mt-0.5 rounded border-neutral-300 dark:border-neutral-700 text-neutral-700 focus:ring-0 cursor-pointer w-4 h-4 shrink-0" 
-                  />
-                  <span className={todo.checked ? "line-through text-neutral-400 dark:text-neutral-500" : "text-neutral-750 dark:text-neutral-300"}>
+                  <div className="relative flex items-center justify-center mt-0.5 shrink-0">
+                    <input 
+                      type="checkbox" 
+                      checked={todo.checked}
+                      onChange={() => toggleTodo(todo.id)}
+                      className="peer appearance-none w-5 h-5 border-2 border-emerald-300 dark:border-emerald-600 rounded cursor-pointer checked:bg-emerald-500 checked:border-emerald-500 transition-all" 
+                    />
+                    <CheckCircle2 size={14} className="absolute text-white opacity-0 peer-checked:opacity-100 pointer-events-none" />
+                  </div>
+                  <span className={todo.checked ? "line-through text-emerald-600/50 dark:text-emerald-400/50 transition-all" : "font-medium group-hover:text-emerald-800 dark:group-hover:text-emerald-200 transition-colors"}>
                     {todo.text}
                   </span>
                 </label>
@@ -355,51 +358,49 @@ export default function Dashboard({
       </div>
 
       {/* 3. NET WORTH HERO CARD */}
-      <div className="bg-[#fdfdfc] dark:bg-neutral-900 text-neutral-900 dark:text-white rounded-3xl p-8 relative overflow-hidden shadow-[0_4px_24px_rgb(0,0,0,0.02)] border border-neutral-200/80 dark:border-neutral-800/30">
-        {/* Soft elegant linear background accents */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-neutral-100/60 via-transparent to-neutral-100/40 dark:from-neutral-900/10 dark:to-neutral-800/10 opacity-70 pointer-events-none" />
-        <div className="absolute top-0 right-0 w-72 h-72 bg-radial from-neutral-200/50 dark:from-neutral-800/20 via-transparent to-transparent rounded-full pointer-events-none blur-3xl" />
+      <div className="bg-sky-50 text-sky-950 dark:bg-sky-950/20 dark:text-sky-50 rounded-3xl p-8 relative overflow-hidden shadow-sm border-2 border-sky-200 dark:border-sky-800/60">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-sky-300/20 dark:bg-sky-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
           <div className="space-y-2">
-            <span className="text-[10px] font-mono tracking-widest uppercase text-neutral-450">Consolidated Holdings Balance</span>
-            <h2 className="text-4xl md:text-5xl font-bold tracking-tight text-neutral-900 dark:text-white font-sans leading-none">
+            <span className="text-[11px] font-bold tracking-widest uppercase text-sky-600 dark:text-sky-400">Wealth HQ Balance</span>
+            <h2 className="text-4xl md:text-6xl font-black tracking-tight font-sans leading-none drop-shadow-sm">
               {formatMoney(financialStats.netWorth, primaryCurrency)}
             </h2>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="text-sm text-sky-700/80 dark:text-sky-300 font-medium">
               Active wealth assets compound net of all identified long-term liabilities.
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-6 md:gap-8 border-t md:border-t-0 md:border-l border-neutral-200 dark:border-neutral-800/80 pt-6 md:pt-0 md:pl-8">
+          <div className="grid grid-cols-3 gap-6 md:gap-8 border-t md:border-t-0 md:border-l border-sky-200 dark:border-sky-800/80 pt-6 md:pt-0 md:pl-8">
             <div className="space-y-1">
-              <span className="text-[9px] font-mono tracking-wider uppercase text-neutral-450 block">Liquid Cash</span>
-              <span className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">{formatMoney(financialStats.cashAndBanks, primaryCurrency)}</span>
+              <span className="text-[10px] font-bold tracking-wider uppercase text-sky-600 dark:text-sky-400 block">Liquid Cash</span>
+              <span className="text-base font-black text-sky-900 dark:text-sky-100">{formatMoney(financialStats.cashAndBanks, primaryCurrency)}</span>
             </div>
             <div className="space-y-1">
-              <span className="text-[9px] font-mono tracking-wider uppercase text-neutral-450 block">Investments</span>
-              <span className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">{formatMoney(financialStats.investments, primaryCurrency)}</span>
+              <span className="text-[10px] font-bold tracking-wider uppercase text-sky-600 dark:text-sky-400 block">Investments</span>
+              <span className="text-base font-black text-sky-900 dark:text-sky-100">{formatMoney(financialStats.investments, primaryCurrency)}</span>
             </div>
             <div className="space-y-1">
-              <span className="text-[9px] font-mono tracking-wider uppercase text-neutral-450 block">Liabilities</span>
-              <span className="text-sm font-semibold text-red-500 dark:text-red-400">-{formatMoney(financialStats.liabilities, primaryCurrency)}</span>
+              <span className="text-[10px] font-bold tracking-wider uppercase text-sky-600 dark:text-sky-400 block">Liabilities</span>
+              <span className="text-base font-black text-red-600 dark:text-red-400">-{formatMoney(financialStats.liabilities, primaryCurrency)}</span>
             </div>
           </div>
         </div>
 
-        {/* Apple Storage Style Progress Indicator */}
-        <div className="relative z-10 mt-8">
-          <div className="flex items-center justify-between text-[10px] text-neutral-500 dark:text-neutral-400 mb-2 font-mono">
-            <span>Asset Ratio Overview</span>
+        {/* Progress Indicator */}
+        <div className="relative z-10 mt-8 bg-white/40 dark:bg-sky-950/40 p-4 rounded-2xl border border-sky-200/50 dark:border-sky-800/50 backdrop-blur-sm">
+          <div className="flex items-center justify-between text-xs text-sky-800 dark:text-sky-200 mb-3 font-bold uppercase tracking-wider">
+            <span>Asset Allocation</span>
             <div className="flex gap-4">
-              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" /> Cash ({ratio.cashPercent}%)</span>
-              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-blue-500 dark:bg-blue-400" /> Investments ({ratio.investPercent}%)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-md bg-emerald-400 dark:bg-emerald-500 shadow-sm" /> Cash ({ratio.cashPercent}%)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-md bg-sky-400 dark:bg-sky-500 shadow-sm" /> Investments ({ratio.investPercent}%)</span>
             </div>
           </div>
-          <div className="w-full h-2.5 bg-neutral-150 dark:bg-neutral-800 rounded-full overflow-hidden flex">
-            <div style={{ width: `${ratio.cashPercent}%` }} className="bg-emerald-500 dark:bg-emerald-400 h-full" title={`Cash: ${ratio.cashPercent}%`} />
-            <div style={{ width: `${ratio.investPercent}%` }} className="bg-blue-500 dark:bg-blue-400 h-full" title={`Investments: ${ratio.investPercent}%`} />
-            <div style={{ width: `${Math.max(0, 100 - ratio.cashPercent - ratio.investPercent)}%` }} className="bg-neutral-300 dark:bg-neutral-600 h-full" title="Other / Liabilities" />
+          <div className="w-full h-4 bg-sky-200/50 dark:bg-sky-900 rounded-full overflow-hidden flex gap-0.5 p-0.5">
+            <div style={{ width: `${ratio.cashPercent}%` }} className="bg-emerald-400 dark:bg-emerald-500 h-full rounded-full" title={`Cash: ${ratio.cashPercent}%`} />
+            <div style={{ width: `${ratio.investPercent}%` }} className="bg-sky-400 dark:bg-sky-500 h-full rounded-full" title={`Investments: ${ratio.investPercent}%`} />
+            <div style={{ width: `${Math.max(0, 100 - ratio.cashPercent - ratio.investPercent)}%` }} className="bg-sky-300/50 dark:bg-sky-700 h-full rounded-full" title="Other / Liabilities" />
           </div>
         </div>
       </div>
@@ -407,103 +408,92 @@ export default function Dashboard({
       {/* 4. KEY METRICS GRID */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         
-        {/* Cash & Banks */}
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-2xl p-6 hover:border-neutral-300 dark:hover:border-neutral-700 transition-all shadow-[0_4px_12px_rgb(0,0,0,0.01)] group relative">
-          <div className="flex items-center justify-between mb-3 text-neutral-450">
-            <span className="text-[10px] font-semibold uppercase tracking-wider font-sans">Liquid Cash</span>
-            <span className="p-1 rounded-md bg-neutral-50 dark:bg-neutral-850 border border-neutral-150 dark:border-neutral-800 text-neutral-500">
-              <DollarSign size={14} />
-            </span>
+        {/* Cash & Banks (Emerald) */}
+        <div className="bg-emerald-50/50 dark:bg-emerald-950/20 border-2 border-emerald-200 dark:border-emerald-800/50 rounded-3xl p-6 hover:-translate-y-1 hover:shadow-lg transition-all shadow-sm group relative overflow-hidden cursor-pointer" onClick={() => onNavigate("ledger")}>
+          <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-200/40 rounded-full blur-xl -translate-y-1/2 translate-x-1/3 group-hover:scale-150 transition-transform"></div>
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">Liquid Cash</span>
+              <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 flex items-center justify-center">
+                <DollarSign size={16} strokeWidth={3} />
+              </div>
+            </div>
+            <h3 className="text-3xl font-black text-emerald-950 dark:text-emerald-50 tracking-tight">
+              {formatMoney(financialStats.cashAndBanks, primaryCurrency)}
+            </h3>
+            <div className="flex items-center gap-2 mt-4 pt-4 border-t-2 border-emerald-100 dark:border-emerald-900/50">
+              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">Open Ledger</span>
+              <ArrowRight size={14} className="text-emerald-500 transition-transform group-hover:translate-x-1" />
+            </div>
           </div>
-          <h3 className="text-2xl font-bold text-neutral-900 dark:text-white tracking-tight">
-            {formatMoney(financialStats.cashAndBanks, primaryCurrency)}
-          </h3>
-          <p className="text-[11px] text-neutral-400 dark:text-neutral-500 mt-1.5">
-            Active capital across banking & ledger accounts.
-          </p>
-          <button 
-            onClick={() => onNavigate("ledger")}
-            className="text-[11px] font-medium text-neutral-450 group-hover:text-neutral-800 dark:group-hover:text-neutral-200 flex items-center gap-1 transition-colors mt-4 pt-2 border-t border-neutral-100 dark:border-neutral-850 w-full"
-          >
-            <span>View ledger</span>
-            <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
-          </button>
         </div>
 
-        {/* Investment Portfolio */}
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-2xl p-6 hover:border-neutral-300 dark:hover:border-neutral-700 transition-all shadow-[0_4px_12px_rgb(0,0,0,0.01)] group relative">
-          <div className="flex items-center justify-between mb-3 text-neutral-450">
-            <span className="text-[10px] font-semibold uppercase tracking-wider font-sans">Capital Investments</span>
-            <span className="p-1 rounded-md bg-neutral-50 dark:bg-neutral-850 border border-neutral-150 dark:border-neutral-800 text-neutral-500">
-              <TrendIcon size={14} />
-            </span>
+        {/* Investment Portfolio (Sky) */}
+        <div className="bg-sky-50/50 dark:bg-sky-950/20 border-2 border-sky-200 dark:border-sky-800/50 rounded-3xl p-6 hover:-translate-y-1 hover:shadow-lg transition-all shadow-sm group relative overflow-hidden cursor-pointer" onClick={() => onNavigate("networth")}>
+          <div className="absolute top-0 right-0 w-24 h-24 bg-sky-200/40 rounded-full blur-xl -translate-y-1/2 translate-x-1/3 group-hover:scale-150 transition-transform"></div>
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[11px] font-black text-sky-600 dark:text-sky-400 uppercase tracking-widest">Investments</span>
+              <div className="w-8 h-8 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 flex items-center justify-center">
+                <TrendIcon size={16} strokeWidth={3} />
+              </div>
+            </div>
+            <h3 className="text-3xl font-black text-sky-950 dark:text-sky-50 tracking-tight">
+              {formatMoney(financialStats.investments, primaryCurrency)}
+            </h3>
+            <div className="flex items-center gap-2 mt-4 pt-4 border-t-2 border-sky-100 dark:border-sky-900/50">
+              <span className="text-xs font-bold text-sky-700 dark:text-sky-300">View Assets</span>
+              <ArrowRight size={14} className="text-sky-500 transition-transform group-hover:translate-x-1" />
+            </div>
           </div>
-          <h3 className="text-2xl font-bold text-neutral-900 dark:text-white tracking-tight">
-            {formatMoney(financialStats.investments, primaryCurrency)}
-          </h3>
-          <p className="text-[11px] text-neutral-400 dark:text-neutral-500 mt-1.5">
-            Allocated wealth in growth assets & holdings.
-          </p>
-          <button 
-            onClick={() => onNavigate("networth")}
-            className="text-[11px] font-medium text-neutral-450 group-hover:text-neutral-800 dark:group-hover:text-neutral-200 flex items-center gap-1 transition-colors mt-4 pt-2 border-t border-neutral-100 dark:border-neutral-850 w-full"
-          >
-            <span>Assets balance</span>
-            <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
-          </button>
         </div>
 
-        {/* Discipline Index */}
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-2xl p-6 hover:border-neutral-300 dark:hover:border-neutral-700 transition-all shadow-[0_4px_12px_rgb(0,0,0,0.01)] group relative">
-          <div className="flex items-center justify-between mb-3 text-neutral-450">
-            <span className="text-[10px] font-semibold uppercase tracking-wider font-sans">Discipline Index</span>
-            <span className="p-1 rounded-md bg-neutral-50 dark:bg-neutral-850 border border-neutral-150 dark:border-neutral-800 text-red-500/80">
-              <Heart size={14} />
-            </span>
+        {/* Discipline Index (Pink) */}
+        <div className="bg-pink-50/50 dark:bg-pink-950/20 border-2 border-pink-200 dark:border-pink-800/50 rounded-3xl p-6 hover:-translate-y-1 hover:shadow-lg transition-all shadow-sm group relative overflow-hidden cursor-pointer" onClick={() => onNavigate("lifeos")}>
+          <div className="absolute top-0 right-0 w-24 h-24 bg-pink-200/40 rounded-full blur-xl -translate-y-1/2 translate-x-1/3 group-hover:scale-150 transition-transform"></div>
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[11px] font-black text-pink-600 dark:text-pink-400 uppercase tracking-widest">Life OS Score</span>
+              <div className="w-8 h-8 rounded-xl bg-pink-100 dark:bg-pink-900/50 text-pink-600 flex items-center justify-center">
+                <Heart size={16} strokeWidth={3} />
+              </div>
+            </div>
+            <h3 className="text-3xl font-black text-pink-950 dark:text-pink-50 tracking-tight">
+              {lifeStats.overallLifeScore}<span className="text-lg text-pink-400">/100</span>
+            </h3>
+            <div className="flex items-center gap-2 mt-4 pt-4 border-t-2 border-pink-100 dark:border-pink-900/50">
+              <span className="text-xs font-bold text-pink-700 dark:text-pink-300">Track Habits</span>
+              <ArrowRight size={14} className="text-pink-500 transition-transform group-hover:translate-x-1" />
+            </div>
           </div>
-          <h3 className="text-2xl font-bold text-neutral-900 dark:text-white tracking-tight">
-            {lifeStats.overallLifeScore}/100
-          </h3>
-          <p className="text-[11px] text-neutral-400 dark:text-neutral-500 mt-1.5">
-            Daily focus metrics: averaging <strong className="text-neutral-600 dark:text-neutral-400 font-semibold">{lifeStats.avgStudy} hrs study/d</strong>.
-          </p>
-          <button 
-            onClick={() => onNavigate("lifeos")}
-            className="text-[11px] font-medium text-neutral-450 group-hover:text-neutral-800 dark:group-hover:text-neutral-200 flex items-center gap-1 transition-colors mt-4 pt-2 border-t border-neutral-100 dark:border-neutral-850 w-full"
-          >
-            <span>Life parameters</span>
-            <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
-          </button>
         </div>
 
-        {/* Startup Runway */}
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-2xl p-6 hover:border-neutral-300 dark:hover:border-neutral-700 transition-all shadow-[0_4px_12px_rgb(0,0,0,0.01)] group relative">
-          <div className="flex items-center justify-between mb-3 text-neutral-450">
-            <span className="text-[10px] font-semibold uppercase tracking-wider font-sans">Startup Runway</span>
-            <span className="p-1 rounded-md bg-neutral-50 dark:bg-neutral-850 border border-neutral-150 dark:border-neutral-800 text-neutral-500">
-              <Building size={14} />
-            </span>
+        {/* Startup Runway (Orange) */}
+        <div className="bg-orange-50/50 dark:bg-orange-950/20 border-2 border-orange-200 dark:border-orange-800/50 rounded-3xl p-6 hover:-translate-y-1 hover:shadow-lg transition-all shadow-sm group relative overflow-hidden cursor-pointer" onClick={() => onNavigate("businessos")}>
+          <div className="absolute top-0 right-0 w-24 h-24 bg-orange-200/40 rounded-full blur-xl -translate-y-1/2 translate-x-1/3 group-hover:scale-150 transition-transform"></div>
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[11px] font-black text-orange-600 dark:text-orange-400 uppercase tracking-widest">Startup Runway</span>
+              <div className="w-8 h-8 rounded-xl bg-orange-100 dark:bg-orange-900/50 text-orange-600 flex items-center justify-center">
+                <Building size={16} strokeWidth={3} />
+              </div>
+            </div>
+            <h3 className="text-3xl font-black text-orange-950 dark:text-orange-50 tracking-tight">
+              {businessStats.runway} <span className="text-lg text-orange-400">Months</span>
+            </h3>
+            <div className="flex items-center gap-2 mt-4 pt-4 border-t-2 border-orange-100 dark:border-orange-900/50">
+              <span className="text-xs font-bold text-orange-700 dark:text-orange-300">Business Lab</span>
+              <ArrowRight size={14} className="text-orange-500 transition-transform group-hover:translate-x-1" />
+            </div>
           </div>
-          <h3 className="text-2xl font-bold text-neutral-900 dark:text-white tracking-tight">
-            {businessStats.runway} Months
-          </h3>
-          <p className="text-[11px] text-neutral-400 dark:text-neutral-500 mt-1.5">
-            Monthly recurring inflow: <strong className="text-neutral-600 dark:text-neutral-400 font-semibold">{formatMoney(businessStats.revenue, primaryCurrency)}</strong>.
-          </p>
-          <button 
-            onClick={() => onNavigate("businessos")}
-            className="text-[11px] font-medium text-neutral-450 group-hover:text-neutral-800 dark:group-hover:text-neutral-200 flex items-center gap-1 transition-colors mt-4 pt-2 border-t border-neutral-100 dark:border-neutral-850 w-full"
-          >
-            <span>Startup board</span>
-            <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
-          </button>
         </div>
 
       </div>
 
       {/* 5. WEALTH GROWTH GRAPH */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_24px_rgb(0,0,0,0.015)] text-left">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-neutral-100 dark:border-neutral-850/60">
+      <div className="bg-white dark:bg-neutral-900 border-2 border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 md:p-8 shadow-sm text-left relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-neutral-100 dark:border-neutral-850/60 relative z-10">
           <div>
             <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-900 dark:text-white font-sans">
               Asset Evolution & Cash Flow Graph
@@ -796,49 +786,49 @@ export default function Dashboard({
         {/* LEFT COLUMN: 6. RECENT ACTIVITY & 7. GOALS */}
         <div className="lg:col-span-2 space-y-8">
           
-          {/* 6. RECENT ACTIVITY TIMELINE */}
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_24px_rgb(0,0,0,0.01)] text-left">
-            <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850/60 pb-4 mb-6">
-              <div className="flex items-center gap-2">
-                <Compass size={16} className="text-neutral-450" />
-                <h2 className="text-xs font-mono uppercase tracking-widest font-bold text-neutral-400">
-                  Chronological System Log
-                </h2>
+          {/* 6. RECENT ACTIVITY TIMELINE (Cyan) */}
+          <div className="bg-cyan-50/50 dark:bg-cyan-950/20 border-2 border-cyan-200 dark:border-cyan-800/50 rounded-3xl p-6 md:p-8 shadow-sm text-left relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-300/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+            
+            <div className="relative z-10 flex items-center justify-between border-b-2 border-cyan-100 dark:border-cyan-900/50 pb-4 mb-6">
+              <div className="flex items-center gap-2 text-cyan-700 dark:text-cyan-400 font-bold uppercase tracking-widest text-xs">
+                <Compass size={18} />
+                <h2>Chronological System Log</h2>
               </div>
-              <span className="text-[9px] font-mono text-neutral-400 dark:text-neutral-500 bg-neutral-50 dark:bg-neutral-850 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-bold text-cyan-600 dark:text-cyan-300 bg-cyan-100 dark:bg-cyan-900/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
                 Unified Feed
               </span>
             </div>
 
-            <div className="space-y-6 relative pl-3.5 border-l border-neutral-100 dark:border-neutral-850">
+            <div className="space-y-6 relative pl-4 border-l-2 border-cyan-200 dark:border-cyan-800/80 z-10">
               {combinedActivities.length > 0 ? (
                 combinedActivities.map((act) => (
                   <div key={act.id} className="relative group">
                     {/* Node Dot icon anchor */}
-                    <div className="absolute -left-[20.5px] top-1 w-3 h-3 rounded-full bg-white dark:bg-neutral-900 border-2 border-neutral-300 dark:border-neutral-700 group-hover:border-neutral-500 transition-colors flex items-center justify-center">
-                      <div className={`w-1 h-1 rounded-full ${act.type === "transaction" ? "bg-emerald-500" : act.type === "life" ? "bg-blue-400" : "bg-purple-400"}`} />
+                    <div className="absolute -left-[23px] top-1 w-4 h-4 rounded-full bg-white dark:bg-cyan-950 border-4 border-cyan-200 dark:border-cyan-700 group-hover:border-cyan-400 transition-colors flex items-center justify-center">
+                      <div className={`w-1.5 h-1.5 rounded-full ${act.type === "transaction" ? "bg-emerald-500" : act.type === "life" ? "bg-pink-500" : "bg-orange-500"}`} />
                     </div>
 
                     <div className="flex items-start justify-between gap-4">
                       <div>
-                        <span className="text-[9px] font-mono text-neutral-400 dark:text-neutral-500 block mb-0.5">
+                        <span className="text-[10px] font-bold text-cyan-600/70 dark:text-cyan-400/70 block mb-1 tracking-wider uppercase">
                           {act.date ? new Date(act.date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Today"}
                         </span>
-                        <h4 className="text-xs font-bold text-neutral-900 dark:text-white leading-snug">
+                        <h4 className="text-sm font-black text-cyan-950 dark:text-cyan-50 leading-snug tracking-tight">
                           {act.title}
                         </h4>
-                        <p className="text-[11px] text-neutral-450 dark:text-neutral-500 mt-0.5 leading-normal">
+                        <p className="text-[11px] font-medium text-cyan-800/70 dark:text-cyan-300 mt-1 leading-normal">
                           {act.subtitle}
                         </p>
                       </div>
 
                       {act.valText && (
-                        <span className={`text-xs font-mono font-bold shrink-0 py-1 px-2.5 rounded-lg ${
+                        <span className={`text-xs font-black shrink-0 py-1.5 px-3 rounded-xl border ${
                           act.isPositive === true 
-                            ? "bg-emerald-50/50 dark:bg-emerald-950/10 text-emerald-600 dark:text-emerald-400" 
+                            ? "bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800" 
                             : act.isPositive === false
-                            ? "bg-red-50/50 dark:bg-red-950/10 text-red-500 dark:text-red-400"
-                            : "bg-neutral-50 dark:bg-neutral-850 text-neutral-600 dark:text-neutral-400"
+                            ? "bg-red-50/80 dark:bg-red-950/40 text-red-600 dark:text-red-400 border-red-200 dark:border-red-800"
+                            : "bg-cyan-100/50 dark:bg-cyan-900/30 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800"
                         }`}>
                           {act.valText}
                         </span>
@@ -847,67 +837,67 @@ export default function Dashboard({
                   </div>
                 ))
               ) : (
-                <p className="text-xs text-neutral-400 italic py-2 pl-2">
+                <p className="text-xs text-cyan-600/70 italic py-2 pl-2 font-medium">
                   No historical parameters parsed yet. Populate data across tabs to synchronize active logs.
                 </p>
               )}
             </div>
           </div>
 
-          {/* 7. GOALS SECTION */}
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_24px_rgb(0,0,0,0.01)] text-left">
-            <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850/60 pb-4 mb-5">
-              <div className="flex items-center gap-2">
-                <Target size={15} className="text-neutral-450" />
-                <h2 className="text-xs font-mono uppercase tracking-widest font-bold text-neutral-400">
-                  Target Objectives & Key Results
-                </h2>
+          {/* 7. GOALS SECTION (Yellow/Amber) */}
+          <div className="bg-amber-50/50 dark:bg-amber-950/20 border-2 border-amber-200 dark:border-amber-800/50 rounded-3xl p-6 md:p-8 shadow-sm text-left relative overflow-hidden">
+            <div className="absolute bottom-0 left-0 w-64 h-64 bg-amber-300/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/3 pointer-events-none"></div>
+
+            <div className="relative z-10 flex items-center justify-between border-b-2 border-amber-100 dark:border-amber-900/50 pb-4 mb-5">
+              <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold uppercase tracking-widest text-xs">
+                <Target size={18} />
+                <h2>Target Objectives & Key Results</h2>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
               
-              <div className="p-4 bg-[#fbfbfa] dark:bg-neutral-950/10 border border-neutral-150 dark:border-neutral-850/80 rounded-2xl flex flex-col justify-between">
+              <div className="p-5 bg-white/60 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/60 rounded-2xl flex flex-col justify-between backdrop-blur-sm shadow-sm">
                 <div>
-                  <span className="text-[9px] font-mono text-neutral-400 dark:text-neutral-500 uppercase tracking-widest font-bold block">
+                  <span className="text-[10px] text-amber-600 dark:text-amber-500 uppercase tracking-widest font-black block">
                     ACTIVE STARTUP OKRs
                   </span>
                   {businessStats.kpis ? (
-                    <p className="text-xs text-neutral-700 dark:text-neutral-300 italic mt-3 leading-relaxed border-l-2 border-neutral-300 dark:border-neutral-700 pl-3">
+                    <p className="text-sm font-medium text-amber-950 dark:text-amber-50 mt-3 leading-relaxed border-l-4 border-amber-300 dark:border-amber-700 pl-3">
                       "{businessStats.kpis}"
                     </p>
                   ) : (
-                    <p className="text-xs text-neutral-400 mt-3 italic">
+                    <p className="text-xs font-medium text-amber-700/60 mt-3 italic">
                       No startup milestones written in this period. Use the Business OS panel to register targets.
                     </p>
                   )}
                 </div>
 
-                <div className="mt-4 flex gap-2">
-                  <span className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/10 border border-emerald-100 dark:border-emerald-900/30 rounded-lg px-2 py-0.5 tracking-wide font-bold">
+                <div className="mt-5 flex gap-2 flex-wrap">
+                  <span className="text-[9px] font-black text-orange-700 bg-orange-100 dark:bg-orange-950/50 border border-orange-200 dark:border-orange-800/50 rounded-lg px-2.5 py-1 tracking-wider">
                     MRR TARGET RUNNING
                   </span>
-                  <span className="text-[9px] font-mono text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/10 border border-blue-100 dark:border-blue-900/30 rounded-lg px-2 py-0.5 tracking-wide font-bold">
+                  <span className="text-[9px] font-black text-amber-700 bg-amber-100 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/50 rounded-lg px-2.5 py-1 tracking-wider">
                     SYSTEM COMPOUNDING
                   </span>
                 </div>
               </div>
 
-              <div className="p-4 bg-[#fbfbfa] dark:bg-neutral-950/10 border border-neutral-150 dark:border-neutral-850/80 rounded-2xl space-y-3">
-                <span className="text-[9px] font-mono text-neutral-400 dark:text-neutral-500 uppercase tracking-widest font-bold block">
+              <div className="p-5 bg-white/60 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/60 rounded-2xl space-y-3 backdrop-blur-sm shadow-sm flex flex-col justify-center">
+                <span className="text-[10px] text-amber-600 dark:text-amber-500 uppercase tracking-widest font-black block">
                   HABIT CONSTANCY SCORE
                 </span>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-extrabold text-neutral-900 dark:text-white tracking-tight">
+                  <span className="text-4xl font-black text-amber-950 dark:text-amber-50 tracking-tight">
                     {lifeStats.consistencyScore}%
                   </span>
-                  <span className="text-[10px] text-neutral-400 font-medium">consistency ratio</span>
+                  <span className="text-[10px] text-amber-700/70 font-bold uppercase tracking-widest">consistency</span>
                 </div>
-                <p className="text-[11px] text-neutral-500 leading-relaxed">
+                <p className="text-[11px] font-medium text-amber-800/80 leading-relaxed mt-1">
                   Calculated dynamically from consecutive logged focus intervals reaching or exceeding target velocities.
                 </p>
-                <div className="w-full bg-neutral-100 dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden">
-                  <div style={{ width: `${lifeStats.consistencyScore}%` }} className="bg-teal-500 h-full rounded-full animate-pulse" />
+                <div className="w-full bg-amber-200/50 dark:bg-amber-900/50 h-2.5 rounded-full overflow-hidden mt-2 p-0.5">
+                  <div style={{ width: `${lifeStats.consistencyScore}%` }} className="bg-amber-500 h-full rounded-full shadow-sm" />
                 </div>
               </div>
 
@@ -916,22 +906,21 @@ export default function Dashboard({
 
         </div>
 
-        {/* RIGHT COLUMN: 8. AI INSIGHTS SECTION */}
+        {/* RIGHT COLUMN: 8. AI INSIGHTS SECTION (Purple) */}
         <div className="space-y-6">
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_24px_rgb(0,0,0,0.015)] relative overflow-hidden flex flex-col justify-between h-full min-h-[380px] text-left group">
+          <div className="bg-purple-50/50 dark:bg-purple-950/20 border-2 border-purple-200 dark:border-purple-800/50 rounded-3xl p-6 md:p-8 shadow-sm relative overflow-hidden flex flex-col justify-between h-full min-h-[380px] text-left group">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-purple-400/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none transition-transform group-hover:scale-110 duration-700"></div>
             
             <div className="relative z-10 space-y-4">
-              <div className="flex items-center gap-2 border-b border-neutral-100 dark:border-neutral-850 pb-3 mb-4">
-                <Cpu size={14} className="text-neutral-450" />
-                <span className="text-xs font-mono uppercase tracking-widest font-bold text-neutral-400">
-                  AI INTELLIGENCE MODULE
-                </span>
+              <div className="flex items-center gap-2 border-b-2 border-purple-100 dark:border-purple-900/50 pb-4 mb-4 text-purple-700 dark:text-purple-400 font-bold uppercase tracking-widest text-xs">
+                <Cpu size={18} />
+                <span>AI INTELLIGENCE MODULE</span>
               </div>
 
-              <h2 className="text-lg font-bold text-neutral-900 dark:text-white tracking-tight font-sans">
+              <h2 className="text-2xl font-black text-purple-950 dark:text-purple-50 tracking-tight font-sans">
                 AI CFO Insights
               </h2>
-              <p className="text-xs text-neutral-500 leading-relaxed">
+              <p className="text-xs font-medium text-purple-800/80 dark:text-purple-300 leading-relaxed">
                 Automated predictive analysis, portfolio balancing audits, and lifestyle efficiency projections are ready.
               </p>
 
@@ -947,22 +936,22 @@ export default function Dashboard({
 
                 if (latestBriefing) {
                   return (
-                    <div className="bg-[#fbfbfa] dark:bg-neutral-950/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850 space-y-3 mt-2">
+                    <div className="bg-white/60 dark:bg-purple-950/40 rounded-2xl p-5 border border-purple-200/60 dark:border-purple-800/60 space-y-3 mt-4 backdrop-blur-sm shadow-sm">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-mono text-neutral-400 uppercase tracking-wider">Health Matrix Index</span>
-                        <span className="text-[9px] font-mono text-neutral-400">
+                        <span className="text-[10px] font-black text-purple-600 uppercase tracking-widest">Health Matrix Index</span>
+                        <span className="text-[9px] font-bold text-purple-700/60 bg-purple-100 dark:bg-purple-900/50 px-2 py-0.5 rounded-md">
                           {new Date(latestBriefing.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-2xl font-extrabold text-emerald-600 font-sans tracking-tight">
+                        <span className="text-3xl font-black text-purple-900 dark:text-purple-100 font-sans tracking-tight">
                           {healthScore ? `${healthScore}/100` : "Active"}
                         </span>
-                        <span className="text-[9px] text-emerald-700 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 rounded px-1.5 py-0.5 font-bold uppercase">
+                        <span className="text-[9px] text-purple-700 bg-purple-100 dark:bg-purple-900/40 border border-purple-200 dark:border-purple-800/60 rounded px-1.5 py-0.5 font-black uppercase tracking-wider">
                           CFO ADVICE
                         </span>
                       </div>
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed line-clamp-4 italic">
+                      <p className="text-[11px] font-medium text-purple-800/80 dark:text-purple-300 leading-relaxed line-clamp-4 italic">
                         "{latestBriefing.answer?.substring(0, 180)}..."
                       </p>
                     </div>
@@ -970,17 +959,17 @@ export default function Dashboard({
                 }
 
                 return (
-                  <div className="space-y-3 pt-2 text-xs text-neutral-600 dark:text-neutral-400">
+                  <div className="space-y-3 pt-2 text-xs font-medium text-purple-800/80 dark:text-purple-300">
                     <div className="flex items-center gap-2">
-                      <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
+                      <CheckCircle2 size={13} className="text-purple-500 shrink-0" />
                       <span>Interactive asset compounding projections</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
+                      <CheckCircle2 size={13} className="text-purple-500 shrink-0" />
                       <span>Continuous run-rate audit</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
+                      <CheckCircle2 size={13} className="text-purple-500 shrink-0" />
                       <span>Digital Twin behavioral simulations</span>
                     </div>
                   </div>
@@ -990,10 +979,10 @@ export default function Dashboard({
 
             <button
               onClick={() => onNavigate("ai")}
-              className="mt-8 w-full bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white font-bold py-3 px-4 rounded-xl text-center text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-colors relative z-10 border border-transparent dark:border-neutral-700/50"
+              className="mt-8 w-full bg-purple-900 hover:bg-purple-800 text-white font-bold py-3 px-4 rounded-xl text-center text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-colors relative z-10"
             >
               <span>{aiDecisions?.some(log => log.type === "cfo_briefing") ? "Consult AI CFO" : "Initialize Advisor"}</span>
-              <ChevronRight size={13} className="text-white transition-transform group-hover:translate-x-0.5" />
+              <ChevronRight size={13} className="text-purple-200 transition-transform group-hover:translate-x-0.5" />
             </button>
           </div>
         </div>

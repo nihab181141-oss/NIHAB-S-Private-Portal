@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { db, handleFirestoreError, OperationType } from "../firebase";
 import { doc, onSnapshot, setDoc, deleteDoc } from "firebase/firestore";
 import { BusinessIdea } from "../types";
-import { ArrowLeft, Save, Trash2, Edit3, Type, Cpu, Layout, DollarSign, Target, CheckSquare, Plus, Mic, Sparkles } from "lucide-react";
+import { ArrowLeft, Save, Trash2, Edit3, Cpu, Layout, DollarSign, Target, CheckSquare, Sparkles, Box, TrendingUp, Check } from "lucide-react";
 import Markdown from "react-markdown";
 
 export default function BusinessIdeaWorkspace({ 
@@ -16,7 +16,7 @@ export default function BusinessIdeaWorkspace({
 }) {
   const [idea, setIdea] = useState<BusinessIdea | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("profile");
+  const [activeTab, setActiveTab] = useState("overview");
   
   // Edit State
   const [editData, setEditData] = useState<Partial<BusinessIdea>>({});
@@ -64,8 +64,8 @@ export default function BusinessIdeaWorkspace({
     }
   };
 
-  if (loading) return <div className="p-10 text-neutral-500">Loading workspace...</div>;
-  if (!idea) return <div className="p-10 text-red-500">Idea not found. <button onClick={onBack} className="underline">Go back</button></div>;
+  if (loading) return <div className="p-10 text-amber-500 font-medium animate-pulse">Loading Workspace...</div>;
+  if (!idea) return <div className="p-10 text-red-500">Project not found. <button onClick={onBack} className="underline font-bold">Go back</button></div>;
 
   const handleFieldChange = (field: keyof BusinessIdea, value: any) => {
     setEditData(prev => ({ ...prev, [field]: value }));
@@ -97,287 +97,210 @@ export default function BusinessIdeaWorkspace({
     }
   };
 
-  const [notesPreviewMode, setNotesPreviewMode] = useState(false);
+  const [notesPreviewMode, setNotesPreviewMode] = useState(true);
 
-  const renderProfileTab = () => (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Business Name</label>
-          <input 
-            type="text" 
-            value={editData.name || ""} 
-            onChange={e => handleFieldChange("name", e.target.value)}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Description</label>
-          <textarea 
-            rows={4}
-            value={editData.description || ""} 
-            onChange={e => handleFieldChange("description", e.target.value)}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-            placeholder="What does this business do?"
-          />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Mission</label>
-            <textarea 
-              rows={3}
-              value={editData.mission || ""} 
-              onChange={e => handleFieldChange("mission", e.target.value)}
-              className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Vision</label>
-            <textarea 
-              rows={3}
-              value={editData.vision || ""} 
-              onChange={e => handleFieldChange("vision", e.target.value)}
-              className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-            />
+  const InputField = ({ label, value, onChange, placeholder = "", multiline = false }: any) => (
+    <div className="space-y-1.5">
+      <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">{label}</label>
+      {multiline ? (
+        <textarea 
+          rows={3}
+          value={value || ""} 
+          onChange={e => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 resize-y"
+        />
+      ) : (
+        <input 
+          type="text" 
+          value={value || ""} 
+          onChange={e => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium"
+        />
+      )}
+    </div>
+  );
+
+  const renderOverviewTab = () => (
+    <div className="space-y-8 animate-in fade-in">
+      <div className="bg-white p-6 md:p-8 rounded-3xl border-2 border-amber-100 shadow-sm space-y-6 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-amber-50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+        <h3 className="text-xl font-black text-amber-950 flex items-center gap-2 relative z-10">
+          <Target className="text-amber-500" /> Core Identity
+        </h3>
+        <div className="grid grid-cols-1 gap-6 relative z-10">
+          <InputField label="Project Name" value={editData.name} onChange={(v: string) => handleFieldChange("name", v)} />
+          <InputField label="Elevator Pitch (Description)" value={editData.description} onChange={(v: string) => handleFieldChange("description", v)} multiline />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <InputField label="Mission" value={editData.mission} onChange={(v: string) => handleFieldChange("mission", v)} multiline />
+            <InputField label="Vision" value={editData.vision} onChange={(v: string) => handleFieldChange("vision", v)} multiline />
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Industry</label>
-            <input 
-              type="text" 
-              value={editData.industry || ""} 
-              onChange={e => handleFieldChange("industry", e.target.value)}
-              className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Target Market</label>
-            <input 
-              type="text" 
-              value={editData.targetMarket || ""} 
-              onChange={e => handleFieldChange("targetMarket", e.target.value)}
-              className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Target Customer</label>
-            <input 
-              type="text" 
-              value={editData.targetCustomer || ""} 
-              onChange={e => handleFieldChange("targetCustomer", e.target.value)}
-              className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-            />
-          </div>
+      </div>
+
+      <div className="bg-white p-6 md:p-8 rounded-3xl border-2 border-amber-100 shadow-sm space-y-6">
+        <h3 className="text-xl font-black text-amber-950 flex items-center gap-2">
+          <Layout className="text-amber-500" /> Market & Product
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <InputField label="Industry" value={editData.industry} onChange={(v: string) => handleFieldChange("industry", v)} />
+          <InputField label="Target Market" value={editData.targetMarket} onChange={(v: string) => handleFieldChange("targetMarket", v)} />
+          <InputField label="Product / Service" value={editData.product} onChange={(v: string) => handleFieldChange("product", v)} />
+          <InputField label="Revenue Model" value={editData.revenueModel} onChange={(v: string) => handleFieldChange("revenueModel", v)} placeholder="e.g. SaaS, Subscription, One-time" />
+          <InputField label="Competitive Advantages" value={editData.competitiveAdvantages} onChange={(v: string) => handleFieldChange("competitiveAdvantages", v)} multiline />
         </div>
       </div>
     </div>
   );
 
-  const renderModelTab = () => (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Product / Service</label>
-          <input 
-            type="text" 
-            value={editData.product || ""} 
-            onChange={e => handleFieldChange("product", e.target.value)}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Revenue Model</label>
-          <input 
-            type="text" 
-            value={editData.revenueModel || ""} 
-            onChange={e => handleFieldChange("revenueModel", e.target.value)}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-            placeholder="e.g. SaaS, Subscription, One-time"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Pricing</label>
-          <input 
-            type="text" 
-            value={editData.pricing || ""} 
-            onChange={e => handleFieldChange("pricing", e.target.value)}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Customer Segments</label>
-          <input 
-            type="text" 
-            value={editData.customerSegments || ""} 
-            onChange={e => handleFieldChange("customerSegments", e.target.value)}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Distribution Channels</label>
-          <input 
-            type="text" 
-            value={editData.distributionChannels || ""} 
-            onChange={e => handleFieldChange("distributionChannels", e.target.value)}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Competitive Advantages</label>
-          <textarea 
-            rows={2}
-            value={editData.competitiveAdvantages || ""} 
-            onChange={e => handleFieldChange("competitiveAdvantages", e.target.value)}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
+  const renderBudgetTab = () => (
+    <div className="space-y-8 animate-in fade-in">
+      <div className="bg-white p-6 md:p-8 rounded-3xl border-2 border-amber-100 shadow-sm space-y-6 relative overflow-hidden">
+         <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+        <h3 className="text-xl font-black text-amber-950 flex items-center gap-2 relative z-10">
+          <DollarSign className="text-emerald-500" /> Financial Planning
+        </h3>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">Startup Cost ($)</label>
+            <input 
+              type="number" value={editData.startupCost || ""} 
+              onChange={e => handleFieldChange("startupCost", parseFloat(e.target.value))}
+              className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium tabular-nums"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">Monthly Expenses ($)</label>
+            <input 
+              type="number" value={editData.monthlyExpenses || ""} 
+              onChange={e => handleFieldChange("monthlyExpenses", parseFloat(e.target.value))}
+              className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium tabular-nums"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">Revenue Forecast (Monthly $)</label>
+            <input 
+              type="number" value={editData.revenueForecast || ""} 
+              onChange={e => handleFieldChange("revenueForecast", parseFloat(e.target.value))}
+              className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium tabular-nums"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">Funding Required ($)</label>
+            <input 
+              type="number" value={editData.funding || ""} 
+              onChange={e => handleFieldChange("funding", parseFloat(e.target.value))}
+              className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium tabular-nums"
+            />
+          </div>
         </div>
       </div>
-    </div>
-  );
 
-  const renderFinanceTab = () => (
-    <div className="space-y-6">
+      {/* Quick Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Startup Cost</label>
-          <input 
-            type="number" 
-            value={editData.startupCost || ""} 
-            onChange={e => handleFieldChange("startupCost", parseFloat(e.target.value))}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Monthly Expenses</label>
-          <input 
-            type="number" 
-            value={editData.monthlyExpenses || ""} 
-            onChange={e => handleFieldChange("monthlyExpenses", parseFloat(e.target.value))}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Revenue Forecast (Monthly)</label>
-          <input 
-            type="number" 
-            value={editData.revenueForecast || ""} 
-            onChange={e => handleFieldChange("revenueForecast", parseFloat(e.target.value))}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Profit Forecast</label>
-          <input 
-            type="number" 
-            value={editData.profitForecast || ""} 
-            onChange={e => handleFieldChange("profitForecast", parseFloat(e.target.value))}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Break-even Analysis</label>
-          <input 
-            type="text" 
-            value={editData.breakEven || ""} 
-            onChange={e => handleFieldChange("breakEven", e.target.value)}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-            placeholder="e.g. 12 months"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1 block">Funding Requirements</label>
-          <input 
-            type="number" 
-            value={editData.funding || ""} 
-            onChange={e => handleFieldChange("funding", parseFloat(e.target.value))}
-            className="w-full p-3 rounded-xl border border-neutral-200 bg-white focus:ring-2 focus:ring-neutral-200 outline-none"
-          />
+        <div className="bg-emerald-50 border-2 border-emerald-100 p-6 rounded-3xl flex items-center justify-between">
+          <div>
+            <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Projected Monthly Profit</p>
+            <p className="text-3xl font-black text-emerald-900 mt-1">
+              ${((editData.revenueForecast || 0) - (editData.monthlyExpenses || 0)).toLocaleString()}
+            </p>
+          </div>
+          <TrendingUp className="text-emerald-300 w-12 h-12" />
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="bg-[#fbfbf9] min-h-screen text-neutral-900 rounded-2xl border border-neutral-200/50 shadow-sm overflow-hidden flex flex-col">
+    <div className="bg-amber-50/50 min-h-screen text-amber-950 rounded-3xl border-2 border-amber-100 shadow-sm overflow-hidden flex flex-col relative">
+      
       {/* Header */}
-      <header className="px-6 py-4 border-b border-neutral-200 bg-white flex items-center justify-between sticky top-0 z-10">
+      <header className="px-4 py-4 md:px-8 md:py-6 border-b-2 border-amber-100 bg-white flex flex-col md:flex-row md:items-center justify-between gap-4 sticky top-0 z-20 shadow-sm">
         <div className="flex items-center gap-4">
-          <button onClick={onBack} className="p-2 hover:bg-neutral-100 rounded-xl transition-colors">
-            <ArrowLeft size={20} className="text-neutral-500" />
+          <button onClick={onBack} className="w-12 h-12 flex items-center justify-center bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-2xl transition-colors border-2 border-transparent hover:border-amber-200">
+            <ArrowLeft size={24} />
           </button>
           <div>
-            <h2 className="text-xl font-bold">{editData.name || "Untitled Idea"}</h2>
+            <h2 className="text-2xl font-black tracking-tight">{editData.name || "Untitled Project"}</h2>
             <div className="flex items-center gap-2 mt-1">
-              <span className="px-2 py-0.5 bg-neutral-100 rounded-md text-[10px] font-mono uppercase tracking-wider text-neutral-500">
-                {editData.status}
+              <span className="px-2 py-1 bg-amber-100 rounded-lg text-[9px] font-black uppercase tracking-wider text-amber-700">
+                Workspace
+              </span>
+              <span className={`px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider ${isSaving ? 'bg-sky-100 text-sky-700' : 'text-transparent'}`}>
+                {isSaving ? "Saving..." : "Saved"}
               </span>
             </div>
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={handleDelete} className="p-2 text-red-400 hover:bg-red-50 hover:text-red-500 rounded-xl transition-colors" title="Delete Idea">
+          <button onClick={handleDelete} className="w-12 h-12 flex items-center justify-center text-red-400 hover:bg-red-50 hover:text-red-500 rounded-2xl transition-colors border-2 border-transparent" title="Delete Project">
             <Trash2 size={20} />
           </button>
           <button 
             onClick={handleSave} 
             disabled={isSaving}
-            className="flex items-center gap-2 px-4 py-2 bg-neutral-900 text-white rounded-xl text-sm font-medium hover:bg-neutral-800 transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 px-6 py-3 bg-amber-600 text-white rounded-2xl font-bold hover:bg-amber-500 transition-colors shadow-sm disabled:opacity-50"
           >
-            <Save size={16} />
-            {isSaving ? "Saving..." : "Save Changes"}
+            <Save size={20} />
+            {isSaving ? "Saving..." : "Save Project"}
           </button>
         </div>
       </header>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden flex-col md:flex-row relative z-10">
+        
         {/* Sidebar Nav */}
-        <aside className="w-64 border-r border-neutral-200 bg-neutral-50/50 p-4 flex flex-col gap-1 overflow-y-auto hidden md:flex">
+        <aside className="w-full md:w-72 border-b-2 md:border-b-0 md:border-r-2 border-amber-100 bg-white/50 p-4 md:p-6 flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto shrink-0">
           {[
-            { id: "profile", label: "Business Profile", icon: Target },
-            { id: "model", label: "Business Model", icon: Layout },
-            { id: "finance", label: "Financial Plan", icon: DollarSign },
-            { id: "board", label: "Idea Board & Notes", icon: Edit3 },
-            { id: "tasks", label: "Task Management", icon: CheckSquare },
-            { id: "ai", label: "AI Assistant", icon: Cpu },
+            { id: "overview", label: "Overview", icon: Box },
+            { id: "board", label: "Notes & Transcripts", icon: Edit3 },
+            { id: "finance", label: "Budget Planning", icon: DollarSign },
+            { id: "tasks", label: "Tasks & Future", icon: CheckSquare },
+            { id: "ai", label: "AI Analysis", icon: Sparkles },
           ].map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+              className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl font-bold transition-all whitespace-nowrap border-2 ${
                 activeTab === tab.id 
-                  ? "bg-white border border-neutral-200 text-neutral-900 shadow-sm" 
-                  : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                  ? "bg-white border-amber-200 text-amber-900 shadow-sm" 
+                  : "border-transparent text-amber-700/60 hover:bg-white hover:text-amber-900 hover:border-amber-100"
               }`}
             >
-              <tab.icon size={16} />
+              <tab.icon size={20} className={activeTab === tab.id ? "text-amber-500" : ""} />
               {tab.label}
             </button>
           ))}
         </aside>
 
         {/* Content Area */}
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto bg-[#fafafa]">
-          <div className="max-w-3xl mx-auto">
-            {activeTab === "profile" && renderProfileTab()}
-            {activeTab === "model" && renderModelTab()}
-            {activeTab === "finance" && renderFinanceTab()}
+        <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+          <div className="max-w-4xl mx-auto pb-20">
+            {activeTab === "overview" && renderOverviewTab()}
+            {activeTab === "finance" && renderBudgetTab()}
             
             {activeTab === "board" && (
-              <div className="space-y-6">
-                <div className="bg-white border border-neutral-200 p-6 rounded-2xl">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="font-bold text-lg">Workspace Notes & Transcripts</h3>
-                    <div className="flex items-center gap-2 bg-neutral-100 p-1 rounded-lg">
+              <div className="space-y-6 animate-in fade-in">
+                <div className="bg-white border-2 border-amber-100 p-6 md:p-8 rounded-3xl shadow-sm">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                    <div>
+                      <h3 className="font-black text-xl text-amber-950 flex items-center gap-2">
+                        <Edit3 className="text-amber-500" /> Brainstorming Board
+                      </h3>
+                      <p className="text-sm font-medium text-amber-700 mt-1">Transcripts and free-form thoughts.</p>
+                    </div>
+                    <div className="flex items-center gap-2 bg-amber-50 p-1 rounded-xl border-2 border-amber-100">
                       <button 
                         onClick={() => setNotesPreviewMode(false)}
-                        className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${!notesPreviewMode ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-500 hover:text-neutral-700"}`}
+                        className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors ${!notesPreviewMode ? "bg-white text-amber-900 shadow-sm" : "text-amber-600 hover:text-amber-800"}`}
                       >
-                        Edit
+                        Edit Raw
                       </button>
                       <button 
                         onClick={() => setNotesPreviewMode(true)}
-                        className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${notesPreviewMode ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-500 hover:text-neutral-700"}`}
+                        className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors ${notesPreviewMode ? "bg-white text-amber-900 shadow-sm" : "text-amber-600 hover:text-amber-800"}`}
                       >
                         Preview
                       </button>
@@ -385,20 +308,20 @@ export default function BusinessIdeaWorkspace({
                   </div>
                   
                   {notesPreviewMode ? (
-                    <div className="prose prose-sm max-w-none bg-neutral-50 p-6 rounded-xl border border-neutral-100 min-h-[300px]">
+                    <div className="prose prose-amber max-w-none bg-amber-50/50 p-6 md:p-8 rounded-2xl border-2 border-amber-100 min-h-[400px]">
                       {editData.notes ? (
                         <Markdown>{editData.notes}</Markdown>
                       ) : (
-                        <p className="text-neutral-400 italic">No notes added yet.</p>
+                        <p className="text-amber-400 font-medium italic">No notes or transcripts added yet.</p>
                       )}
                     </div>
                   ) : (
                     <textarea 
-                      rows={15}
+                      rows={20}
                       value={editData.notes || ""} 
                       onChange={e => handleFieldChange("notes", e.target.value)}
-                      className="w-full p-4 rounded-xl border border-neutral-100 bg-neutral-50 focus:bg-white focus:ring-2 focus:ring-neutral-200 outline-none transition-all resize-y font-mono text-sm"
-                      placeholder="Type your notes, paste links, dump ideas here..."
+                      className="w-full p-6 rounded-2xl border-2 border-amber-200 bg-white focus:bg-amber-50/30 focus:border-amber-400 outline-none transition-all resize-y font-mono text-sm text-amber-950"
+                      placeholder="Type your notes, paste links, dump ideas here. Supports Markdown."
                     />
                   )}
                 </div>
@@ -406,52 +329,64 @@ export default function BusinessIdeaWorkspace({
             )}
 
             {activeTab === "tasks" && (
-              <div className="space-y-6">
-                <div className="bg-white border border-neutral-200 p-6 rounded-2xl text-center">
-                  <h3 className="font-bold text-lg mb-2">Task Management</h3>
-                  <p className="text-sm text-neutral-500 mb-6">Plan milestones, set deadlines, and track priorities.</p>
-                  <div className="p-8 border-2 border-dashed border-neutral-200 rounded-xl bg-neutral-50 flex flex-col items-center">
-                    <CheckSquare size={32} className="text-neutral-300 mb-3" />
-                    <p className="text-neutral-500 font-medium text-sm">Task module coming soon.</p>
+              <div className="space-y-6 animate-in fade-in">
+                <div className="bg-white border-2 border-amber-100 p-8 rounded-3xl shadow-sm text-center">
+                  <div className="w-16 h-16 bg-amber-50 text-amber-300 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-amber-100">
+                    <CheckSquare size={32} />
+                  </div>
+                  <h3 className="font-black text-xl text-amber-950 mb-2">Execution Pipeline</h3>
+                  <p className="text-sm font-medium text-amber-700 mb-6 max-w-md mx-auto">
+                    Task tracking specific to this project. Map out milestones, assigning duties, and charting future opportunities.
+                  </p>
+                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-amber-100 text-amber-700 rounded-xl font-bold text-sm">
+                    <Sparkles size={16} /> Coming soon in next update
                   </div>
                 </div>
               </div>
             )}
             
             {activeTab === "ai" && (
-              <div className="space-y-6">
-                <div className="bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-100 p-6 rounded-2xl">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
-                        <Cpu size={24} />
+              <div className="space-y-6 animate-in fade-in">
+                <div className="bg-white border-2 border-indigo-100 p-6 md:p-8 rounded-3xl shadow-sm relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+                  
+                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-8 relative z-10">
+                    <div>
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className="p-2 bg-indigo-100 text-indigo-600 rounded-xl border border-indigo-200">
+                          <Cpu size={24} />
+                        </div>
+                        <h3 className="font-black text-2xl text-indigo-950">AI Analyst</h3>
                       </div>
-                      <h3 className="font-bold text-lg text-indigo-900">AI Business Planner</h3>
+                      <p className="text-sm font-medium text-indigo-700/80">
+                        Synthesize your workspace data into actionable insights and structured plans.
+                      </p>
                     </div>
                     <button 
                       onClick={handleGenerateAIPlan}
                       disabled={isGeneratingAI}
-                      className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50"
+                      className="shrink-0 flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-500 transition-colors shadow-sm disabled:opacity-50 border-2 border-indigo-700"
                     >
-                      <Sparkles size={16} />
-                      {isGeneratingAI ? "Generating..." : editData.aiSummary ? "Regenerate Plan" : "Generate Plan"}
+                      <Sparkles size={20} />
+                      {isGeneratingAI ? "Analyzing..." : editData.aiSummary ? "Regenerate Analysis" : "Analyze Project"}
                     </button>
                   </div>
-                  <p className="text-sm text-indigo-800 mb-6">
-                    Analyze your current business model, generate pricing strategies, and discover market opportunities based on the profile data.
-                  </p>
                   
-                  {editData.aiSummary ? (
-                    <div className="prose prose-sm prose-indigo max-w-none bg-white/80 p-6 rounded-xl border border-indigo-100 shadow-sm">
-                      <Markdown>{editData.aiSummary}</Markdown>
-                    </div>
-                  ) : (
-                    <div className="bg-white/60 p-10 rounded-xl border border-indigo-50 flex flex-col items-center text-center">
-                      <Sparkles className="w-12 h-12 text-indigo-200 mb-4" />
-                      <p className="text-indigo-900 font-medium">No AI analysis generated yet.</p>
-                      <p className="text-indigo-500 text-sm mt-1">Fill out your business profile and click Generate Plan to get actionable insights.</p>
-                    </div>
-                  )}
+                  <div className="relative z-10">
+                    {editData.aiSummary ? (
+                      <div className="prose prose-indigo max-w-none bg-indigo-50/50 p-6 md:p-8 rounded-2xl border-2 border-indigo-100">
+                        <Markdown>{editData.aiSummary}</Markdown>
+                      </div>
+                    ) : (
+                      <div className="bg-indigo-50/50 p-12 rounded-2xl border-2 border-dashed border-indigo-200 flex flex-col items-center text-center">
+                        <Cpu className="w-16 h-16 text-indigo-200 mb-4" />
+                        <p className="text-indigo-900 font-bold text-lg">No analysis generated yet.</p>
+                        <p className="text-indigo-600 font-medium text-sm mt-2 max-w-md">
+                          Click analyze to let AI read your notes, financial plans, and overview, then generate a comprehensive strategy.
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

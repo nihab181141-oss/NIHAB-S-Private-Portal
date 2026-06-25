@@ -356,141 +356,142 @@ function AppContent({
         <nav className="flex-1 space-y-1">
           <button
             onClick={() => setActiveTab("dashboard")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
               activeTab === "dashboard" 
-                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                ? "bg-neutral-900 text-white border-neutral-900 shadow-md translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-neutral-200 hover:bg-neutral-50"
             }`}
           >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <LayoutDashboard size={20} className="w-[20px] h-[20px]" />
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "dashboard" ? "bg-white/20 text-white" : "bg-neutral-100 text-neutral-600"}`}>
+              <LayoutDashboard size={16} />
             </div>
-            <span>Mission Control</span>
+            <span className={activeTab === "dashboard" ? "font-bold tracking-wide" : ""}>Mission Control</span>
           </button>
 
           <button
             onClick={() => setActiveTab("ledger")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
               activeTab === "ledger" 
-                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200 shadow-sm translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-emerald-100 hover:bg-emerald-50/50"
             }`}
           >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <DollarSign size={20} className="w-[20px] h-[20px]" />
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "ledger" ? "bg-emerald-500 text-white shadow-sm" : "bg-emerald-100 text-emerald-600"}`}>
+              <DollarSign size={16} />
             </div>
-            <span>Finance Ledger</span>
+            <span className={activeTab === "ledger" ? "font-bold tracking-wide" : ""}>Finance Ledger</span>
           </button>
 
           <button
             onClick={() => setActiveTab("finance-manager")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
               activeTab === "finance-manager" 
-                ? "bg-neutral-100/80 dark:bg-neutral-800 text-neutral-900 dark:text-white font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-850 hover:text-neutral-900 dark:hover:text-white"
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200 shadow-sm translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-emerald-100 hover:bg-emerald-50/50"
             }`}
           >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <Coins size={20} className="w-[20px] h-[20px]" />
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "finance-manager" ? "bg-emerald-500 text-white shadow-sm" : "bg-emerald-100 text-emerald-600"}`}>
+              <Coins size={16} />
             </div>
-            <span>Finance Manager</span>
+            <span className={activeTab === "finance-manager" ? "font-bold tracking-wide" : ""}>Finance Manager</span>
           </button>
 
           <button
             onClick={() => setActiveTab("networth")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
               activeTab === "networth" 
-                ? "bg-neutral-100/80 dark:bg-neutral-800 text-neutral-900 dark:text-white font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-850 hover:text-neutral-900 dark:hover:text-white"
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200 shadow-sm translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-emerald-100 hover:bg-emerald-50/50"
             }`}
           >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <Wallet size={20} className="w-[20px] h-[20px]" />
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "networth" ? "bg-emerald-500 text-white shadow-sm" : "bg-emerald-100 text-emerald-600"}`}>
+              <Wallet size={16} />
             </div>
-            <span>Net Worth Tracker</span>
+            <span className={activeTab === "networth" ? "font-bold tracking-wide" : ""}>Net Worth</span>
           </button>
 
           <button
             onClick={() => setActiveTab("businessos")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
               activeTab === "businessos" 
-                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                ? "bg-orange-50 text-orange-700 border-orange-200 shadow-sm translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-orange-100 hover:bg-orange-50/50"
             }`}
           >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <Building size={20} className="w-[20px] h-[20px]" />
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "businessos" ? "bg-orange-500 text-white shadow-sm" : "bg-orange-100 text-orange-600"}`}>
+              <Building size={16} />
             </div>
-            <span>Business OS</span>
+            <span className={activeTab === "businessos" ? "font-bold tracking-wide" : ""}>Business OS</span>
+          </button>
+          
+          <button
+            onClick={() => setActiveTab("business-lab")}
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
+              activeTab === "business-lab" 
+                ? "bg-orange-50 text-orange-700 border-orange-200 shadow-sm translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-orange-100 hover:bg-orange-50/50"
+            }`}
+          >
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "business-lab" ? "bg-orange-500 text-white shadow-sm" : "bg-orange-100 text-orange-600"}`}>
+              <Lightbulb size={16} />
+            </div>
+            <span className={activeTab === "business-lab" ? "font-bold tracking-wide" : ""}>Business Lab</span>
           </button>
 
           <button
             onClick={() => setActiveTab("lifeos")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
               activeTab === "lifeos" 
-                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                ? "bg-pink-50 text-pink-700 border-pink-200 shadow-sm translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-pink-100 hover:bg-pink-50/50"
             }`}
           >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <Heart size={20} className="w-[20px] h-[20px]" />
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "lifeos" ? "bg-pink-500 text-white shadow-sm" : "bg-pink-100 text-pink-600"}`}>
+              <Heart size={16} />
             </div>
-            <span>Life OS</span>
+            <span className={activeTab === "lifeos" ? "font-bold tracking-wide" : ""}>Life OS</span>
           </button>
 
           <button
             onClick={() => setActiveTab("study")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
               activeTab === "study" 
-                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                ? "bg-sky-50 text-sky-700 border-sky-200 shadow-sm translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-sky-100 hover:bg-sky-50/50"
             }`}
           >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <GraduationCap size={20} className="w-[20px] h-[20px]" />
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "study" ? "bg-sky-500 text-white shadow-sm" : "bg-sky-100 text-sky-600"}`}>
+              <GraduationCap size={16} />
             </div>
-            <span>Study Center</span>
+            <span className={activeTab === "study" ? "font-bold tracking-wide" : ""}>Study Center</span>
           </button>
 
           <button
             onClick={() => setActiveTab("ai")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
               activeTab === "ai" 
-                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                ? "bg-purple-50 text-purple-700 border-purple-200 shadow-sm translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-purple-100 hover:bg-purple-50/50"
             }`}
           >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <Cpu size={20} className="w-[20px] h-[20px]" />
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "ai" ? "bg-purple-500 text-white shadow-sm" : "bg-purple-100 text-purple-600"}`}>
+              <Cpu size={16} />
             </div>
-            <span>AI CFO Advisor</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("business-lab")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
-              activeTab === "business-lab" 
-                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
-            }`}
-          >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <Lightbulb size={20} className="w-[20px] h-[20px]" />
-            </div>
-            <span>Business Lab</span>
+            <span className={activeTab === "ai" ? "font-bold tracking-wide" : ""}>AI CFO Advisor</span>
           </button>
 
           <button
             onClick={() => setActiveTab("settings")}
-            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
               activeTab === "settings" 
-                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                ? "bg-neutral-100 text-neutral-800 border-neutral-300 shadow-sm translate-x-1" 
+                : "bg-white text-neutral-500 border-transparent hover:border-neutral-200 hover:bg-neutral-50"
             }`}
           >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <SettingsIcon size={20} className="w-[20px] h-[20px]" />
+            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "settings" ? "bg-neutral-800 text-white shadow-sm" : "bg-neutral-100 text-neutral-600"}`}>
+              <SettingsIcon size={16} />
             </div>
-            <span>System Settings</span>
+            <span className={activeTab === "settings" ? "font-bold tracking-wide" : ""}>System Settings</span>
           </button>
         </nav>
 
