@@ -25,6 +25,8 @@ import BusinessOS from "./components/BusinessOS";
 import CFOAdvisor from "./components/CFOAdvisor";
 import Settings from "./components/Settings";
 import FinanceManager from "./components/FinanceManager";
+import BusinessIdeasLab from "./components/BusinessIdeasLab";
+import StudyCommandCenter from "./components/StudyCommandCenter";
 
 // Currency context
 import { CurrencyProvider, useCurrency } from "./context/CurrencyContext";
@@ -44,7 +46,9 @@ import {
   User as UserIcon,
   RefreshCw,
   AlertTriangle,
-  Coins
+  Coins,
+  Lightbulb,
+  GraduationCap
 } from "lucide-react";
 import { motion } from "motion/react";
 
@@ -58,6 +62,19 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem("suite_theme", theme);
+    const root = window.document.documentElement;
+    const body = window.document.body;
+    if (theme === "midnight") {
+      root.classList.add("theme-midnight");
+      root.classList.remove("theme-light");
+      body.classList.add("theme-midnight");
+      body.classList.remove("theme-light");
+    } else {
+      root.classList.add("theme-light");
+      root.classList.remove("theme-midnight");
+      body.classList.add("theme-light");
+      body.classList.remove("theme-midnight");
+    }
   }, [theme]);
 
   // Real-time Master Streams
@@ -369,8 +386,8 @@ function AppContent({
             onClick={() => setActiveTab("finance-manager")}
             className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
               activeTab === "finance-manager" 
-                ? "bg-[#efefef]/80 text-[#1a1a1a] font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                ? "bg-neutral-100/80 dark:bg-neutral-800 text-neutral-900 dark:text-white font-semibold" 
+                : "text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-850 hover:text-neutral-900 dark:hover:text-white"
             }`}
           >
             <div className="w-[24px] shrink-0 flex items-center justify-center">
@@ -383,8 +400,8 @@ function AppContent({
             onClick={() => setActiveTab("networth")}
             className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
               activeTab === "networth" 
-                ? "bg-[#efefef]/80 text-[#1a1a1a] font-semibold" 
-                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                ? "bg-neutral-100/80 dark:bg-neutral-800 text-neutral-900 dark:text-white font-semibold" 
+                : "text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-850 hover:text-neutral-900 dark:hover:text-white"
             }`}
           >
             <div className="w-[24px] shrink-0 flex items-center justify-center">
@@ -422,6 +439,20 @@ function AppContent({
           </button>
 
           <button
+            onClick={() => setActiveTab("study")}
+            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+              activeTab === "study" 
+                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
+                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+            }`}
+          >
+            <div className="w-[24px] shrink-0 flex items-center justify-center">
+              <GraduationCap size={20} className="w-[20px] h-[20px]" />
+            </div>
+            <span>Study Center</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("ai")}
             className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
               activeTab === "ai" 
@@ -433,6 +464,19 @@ function AppContent({
               <Cpu size={20} className="w-[20px] h-[20px]" />
             </div>
             <span>AI CFO Advisor</span>
+          </button>
+          <button
+            onClick={() => setActiveTab("business-lab")}
+            className={`w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left transition-colors cursor-pointer ${
+              activeTab === "business-lab" 
+                ? "bg-neutral-100/80 text-neutral-900 font-semibold" 
+                : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+            }`}
+          >
+            <div className="w-[24px] shrink-0 flex items-center justify-center">
+              <Lightbulb size={20} className="w-[20px] h-[20px]" />
+            </div>
+            <span>Business Lab</span>
           </button>
 
           <button
@@ -542,6 +586,14 @@ function AppContent({
             lifeContext={aggregated.life}
             businessContext={aggregated.business}
           />
+        )}
+
+        {activeTab === "business-lab" && (
+          <BusinessIdeasLab userId={user.uid} />
+        )}
+
+        {activeTab === "study" && (
+          <StudyCommandCenter userId={user.uid} />
         )}
 
         {activeTab === "settings" && (

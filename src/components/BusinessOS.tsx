@@ -166,90 +166,90 @@ export default function BusinessOS({ userId }: BusinessOSProps) {
   };
 
   return (
-    <div id="business-os-dashboard" className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-neutral-800 font-sans text-left">
+    <div id="business-os-dashboard" className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-neutral-800 dark:text-neutral-200 font-sans text-left animate-fade-in max-w-5xl mx-auto pb-12">
       {/* Dynamic Summary Cards */}
-      <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Startup Monthly Revenue */}
-        <div className="bg-white border border-neutral-200/80 rounded-[24px] p-6 relative overflow-hidden flex flex-col justify-between h-36 shadow-[0_8px_30px_rgb(0,0,0,0.012)]">
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between h-36 shadow-[0_4px_12px_rgb(0,0,0,0.01)] hover:border-neutral-300 dark:hover:border-neutral-700 transition-all group">
           <div>
-            <span className="text-xs font-semibold text-neutral-400 uppercase tracking-widest block font-sans">Active Run Rate (MRR)</span>
-            <span className="text-3xl font-extrabold text-emerald-600 mt-2 block">
+            <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest block font-sans">Active Run Rate (MRR)</span>
+            <span className="text-3xl font-bold tracking-tight text-emerald-600 mt-2 block font-sans">
               {formatMoney(activeLog ? activeLog.revenue : 0, primaryCurrency)}
             </span>
           </div>
-          <div className="flex items-center gap-1 text-xs font-medium text-emerald-500">
-            <TrendingUp size={14} />
-            <span>Operational income flow ({primaryCurrency})</span>
+          <div className="flex items-center gap-1.5 text-xs text-neutral-450 dark:text-neutral-500">
+            <TrendingUp size={14} className="text-emerald-500" />
+            <span>Operational MRR baseline</span>
           </div>
         </div>
 
         {/* Current Cash Runway */}
-        <div className="bg-white border border-neutral-200/80 rounded-[24px] p-6 relative overflow-hidden flex flex-col justify-between h-36 shadow-[0_8px_30px_rgb(0,0,0,0.012)]">
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between h-36 shadow-[0_4px_12px_rgb(0,0,0,0.01)] hover:border-neutral-300 dark:hover:border-neutral-700 transition-all group">
           <div>
-            <span className="text-xs font-semibold text-neutral-400 uppercase tracking-widest block font-sans">Operational Cash Runway</span>
-            <span className="text-3xl font-extrabold text-[#d23f3f] mt-2 block">
-              {activeLog ? activeLog.runway : "0.0"} months
+            <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest block font-sans">Operational Cash Runway</span>
+            <span className="text-3xl font-bold tracking-tight text-red-500 mt-2 block font-sans">
+              {activeLog ? activeLog.runway : "0.0"} Months
             </span>
           </div>
-          <div className="flex items-center gap-1 text-xs font-medium text-red-500">
-            <Clock size={14} />
-            <span>Safe operating runway</span>
+          <div className="flex items-center gap-1.5 text-xs text-neutral-450 dark:text-neutral-500">
+            <Clock size={14} className="text-red-500" />
+            <span>Safe operating runway indicator</span>
           </div>
         </div>
 
         {/* Active Enterprise Customers */}
-        <div className="bg-white border border-neutral-200/80 rounded-[24px] p-6 relative overflow-hidden flex flex-col justify-between h-36 shadow-[0_8px_30px_rgb(0,0,0,0.012)]">
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between h-36 shadow-[0_4px_12px_rgb(0,0,0,0.01)] hover:border-neutral-300 dark:hover:border-neutral-700 transition-all group">
           <div>
-            <span className="text-xs font-semibold text-neutral-400 uppercase tracking-widest block font-sans">Active Customer Network</span>
-            <span className="text-3xl font-extrabold text-neutral-900 mt-2 block">
+            <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest block font-sans">Active Clients count</span>
+            <span className="text-3xl font-bold tracking-tight text-neutral-905 dark:text-white mt-2 block font-sans">
               {currentCustomersCount.toLocaleString()} clients
             </span>
           </div>
-          <div className="flex items-center gap-1 text-xs font-medium text-neutral-500 font-sans">
+          <div className="flex items-center gap-1.5 text-xs text-neutral-450 dark:text-neutral-500">
             <Users size={14} />
-            <span>Paying user accounts</span>
+            <span>Paying workspace nodes</span>
           </div>
         </div>
       </div>
 
       {/* Main Historical Diary Log & Analytics */}
-      <div className="lg:col-span-2 space-y-6">
+      <div className="lg:col-span-2 space-y-8">
         {/* Active Business review card */}
         {activeLog && (
-          <div className="bg-white border border-neutral-200/80 rounded-[24px] p-6 relative overflow-hidden shadow-[0_8px_30px_rgb(0,0,0,0.015)]">
-            <div className="flex items-center justify-between border-b border-neutral-100 pb-3 mb-4">
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 relative overflow-hidden shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left">
+            <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-3 mb-5">
               <div className="flex items-center gap-1.5">
-                <Building size={15} className="text-neutral-500" />
-                <span className="text-xs font-mono uppercase tracking-wider font-bold text-neutral-400">FOUNDER OPERATIVE SNAPSHOT ({activeLog.date})</span>
+                <Building size={14} className="text-neutral-450 dark:text-neutral-500" />
+                <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-neutral-400 dark:text-neutral-500">OPERATIVE MONTHLY SNAPSHOT ({activeLog.date})</span>
               </div>
-              <span className="text-xs font-bold text-emerald-600">Surplus: {formatMoney(activeLog.profit, primaryCurrency)}</span>
+              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Surplus: {formatMoney(activeLog.profit, primaryCurrency)}</span>
             </div>
  
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-              <div className="bg-neutral-50 rounded-2xl p-3.5 border border-neutral-150">
-                <span className="text-neutral-450 block font-sans">Gross Revenue</span>
-                <span className="text-sm font-bold mt-1 block text-neutral-900 font-sans">{formatMoney(activeLog.revenue, primaryCurrency)}</span>
+              <div className="bg-neutral-50 dark:bg-neutral-950/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
+                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Gross Revenue</span>
+                <span className="text-sm font-bold mt-1 block text-neutral-900 dark:text-white font-sans">{formatMoney(activeLog.revenue, primaryCurrency)}</span>
               </div>
-              <div className="bg-neutral-50 rounded-2xl p-3.5 border border-neutral-150">
-                <span className="text-neutral-450 block font-sans">Operational Profit</span>
-                <span className="text-sm font-bold mt-1 block text-emerald-600 font-sans">{formatMoney(activeLog.profit, primaryCurrency)}</span>
+              <div className="bg-neutral-50 dark:bg-neutral-950/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
+                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Operational Profit</span>
+                <span className="text-sm font-bold mt-1 block text-emerald-600 dark:text-emerald-400 font-sans">{formatMoney(activeLog.profit, primaryCurrency)}</span>
               </div>
-              <div className="bg-neutral-50 rounded-2xl p-3.5 border border-neutral-150">
-                <span className="text-neutral-450 block font-sans">Monthly Burn</span>
-                <span className="text-sm font-bold mt-1 block text-[#d23f3f] font-sans">{formatMoney(activeLog.burnRate, primaryCurrency)}</span>
+              <div className="bg-neutral-50 dark:bg-neutral-950/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
+                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Monthly Burn</span>
+                <span className="text-sm font-bold mt-1 block text-red-500 dark:text-red-400 font-sans">{formatMoney(activeLog.burnRate, primaryCurrency)}</span>
               </div>
-              <div className="bg-neutral-50 rounded-2xl p-3.5 border border-neutral-150">
-                <span className="text-neutral-450 block font-sans">Surplus Multiplier</span>
-                <span className="text-sm font-bold mt-1 block text-neutral-800 font-sans">
+              <div className="bg-neutral-50 dark:bg-neutral-950/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
+                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Revenue Ratio</span>
+                <span className="text-sm font-bold mt-1 block text-neutral-855 dark:text-neutral-200 font-sans">
                   {activeLog.burnRate > 0 ? (activeLog.revenue / activeLog.burnRate).toFixed(1) : "N/A"}x
                 </span>
               </div>
             </div>
 
             {activeLog.kpis && (
-              <div className="mt-4 border-t border-neutral-100 pt-4">
-                <span className="text-[10px] font-mono text-neutral-450 uppercase tracking-widest block mb-2">Priority Startup Objectives (KPIs)</span>
-                <p className="text-xs text-neutral-600 leading-relaxed italic bg-neutral-50 border border-neutral-150 py-2.5 px-3.5 rounded-2xl">
+              <div className="mt-5 border-t border-neutral-100 dark:border-neutral-850 pt-4">
+                <span className="text-[10px] font-mono text-neutral-450 dark:text-neutral-500 uppercase tracking-widest block mb-2 font-bold">Priority Objectives & KPIs</span>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed italic bg-neutral-50 dark:bg-neutral-950/10 border border-neutral-150 dark:border-neutral-850 py-3 px-4 rounded-2xl">
                   "{activeLog.kpis}"
                 </p>
               </div>
@@ -258,52 +258,52 @@ export default function BusinessOS({ userId }: BusinessOSProps) {
         )}
 
         {/* List of historic months */}
-        <div className="bg-white border border-neutral-200/80 rounded-[24px] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)]">
-          <div className="flex items-center justify-between border-b border-neutral-100 pb-3.5 mb-4">
-            <span className="font-extrabold text-xs font-sans tracking-widest uppercase text-neutral-400">Historic Performance Logs</span>
-            <Calendar size={15} className="text-neutral-400" />
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)]">
+          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-3.5 mb-4">
+            <span className="font-semibold text-xs font-sans tracking-widest uppercase text-neutral-400 dark:text-neutral-505">Historic Performance Logs</span>
+            <Calendar size={14} className="text-neutral-400 dark:text-neutral-500" />
           </div>
 
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center space-y-2">
-              <RefreshCw className="animate-spin text-neutral-400" size={20} />
+              <RefreshCw className="animate-spin text-neutral-400" size={18} />
               <span className="text-xs text-neutral-400 font-mono">LOADING BUSINESS STATS...</span>
             </div>
           ) : logs.length === 0 ? (
-            <div className="py-16 text-center text-xs text-neutral-400 font-mono">
-              NO BUSINESS PERFORMANCE MONTHLY SNAPSHOTS RECORDED YET.
+            <div className="py-16 text-center text-xs text-neutral-400 dark:text-neutral-505 font-mono">
+              NO BUSINESS PERFORMANCE snapshotted.
             </div>
           ) : (
-            <div className="divide-y divide-neutral-100 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+            <div className="divide-y divide-neutral-100 dark:divide-neutral-850 max-h-[320px] overflow-y-auto pr-1.5 custom-scrollbar">
               {logs.map((log) => (
-                <div key={log.id} className="py-4 flex items-center justify-between hover:bg-neutral-50 px-2 rounded-2xl transition-colors group">
+                <div key={log.id} className="py-4 flex items-center justify-between hover:bg-neutral-50 dark:hover:bg-neutral-850/30 px-3 rounded-2xl transition-colors group">
                   <div className="flex items-center gap-3.5">
-                    <span className="text-xs font-mono text-neutral-400">{log.date}</span>
+                    <span className="text-xs font-mono text-neutral-400 dark:text-neutral-500">{log.date}</span>
                     <div>
-                      <span className="text-sm font-semibold text-neutral-850 block">Monthly Operative Overview</span>
-                      <span className="text-[11px] font-sans text-neutral-450 block mt-0.5">MRR: {formatMoney(log.revenue, primaryCurrency)} • Profit: {formatMoney(log.profit, primaryCurrency)} • Clients: {log.customers}</span>
+                      <span className="text-xs font-bold text-neutral-900 dark:text-white block">Monthly Performance Overview</span>
+                      <span className="text-[11px] font-sans text-neutral-450 dark:text-neutral-500 block mt-0.5">MRR: {formatMoney(log.revenue, primaryCurrency)} • Profit: {formatMoney(log.profit, primaryCurrency)} • Clients: {log.customers}</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <span className={`text-[10px] font-sans font-bold py-1 px-3 rounded-lg border uppercase tracking-wider ${
+                  <div className="flex items-center gap-3">
+                    <span className={`text-[9px] font-sans font-bold py-1 px-2.5 rounded-lg border uppercase tracking-wider ${
                       log.profit >= log.burnRate 
-                        ? "bg-emerald-50 border-emerald-100 text-emerald-600" 
-                        : "bg-neutral-100 border-neutral-200 text-neutral-600"
+                        ? "bg-emerald-50 dark:bg-emerald-950/10 border-emerald-100 dark:border-emerald-950/30 text-emerald-600 dark:text-emerald-400" 
+                        : "bg-neutral-50 dark:bg-neutral-850 border-neutral-200 dark:border-neutral-800 text-neutral-500"
                     }`}>
-                      {log.profit >= log.burnRate ? "Net Positive" : "Breakeven/Burn"}
+                      {log.profit >= log.burnRate ? "Net Positive" : "Breakeven"}
                     </span>
                     <button
                       onClick={() => populateFields(log)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-sans border border-neutral-200 bg-white px-2.5 py-1 rounded-xl hover:border-neutral-400 text-neutral-600 font-medium cursor-pointer shadow-sm"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-850 px-2.5 py-1.5 rounded-xl hover:border-neutral-400 dark:hover:border-neutral-700 text-neutral-600 dark:text-neutral-300 cursor-pointer shadow-sm"
                     >
                       RESTORE
                     </button>
                     <button
                       onClick={() => handleDeleteLog(log.id)}
-                      className="text-neutral-400 hover:text-red-500 p-1.5 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                      className="text-neutral-400 hover:text-red-500 dark:text-neutral-505 dark:hover:text-red-400 p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors cursor-pointer"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>
@@ -315,97 +315,139 @@ export default function BusinessOS({ userId }: BusinessOSProps) {
 
       {/* Entry Form sidebar */}
       <div>
-        <div className="bg-white border border-neutral-200/80 rounded-[24px] p-6 sticky top-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)]">
-          <div className="flex items-center justify-between border-b border-neutral-100 pb-3.5 mb-4">
-            <span className="font-extrabold text-xs font-sans tracking-widest uppercase text-neutral-400 uppercase">Insert Business Snapshot</span>
-            <Sliders size={14} className="text-neutral-400" />
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 sticky top-6 shadow-[0_4px_12px_rgb(0,0,0,0.01)]">
+          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-3.5 mb-5">
+            <span className="font-semibold text-xs font-sans tracking-widest uppercase text-neutral-400 dark:text-neutral-505">Insert Business Snapshot</span>
+            <Sliders size={14} className="text-neutral-400 dark:text-neutral-500" />
           </div>
 
-          <form onSubmit={handleSaveLog} className="space-y-4 text-xs font-sans">
+          <form onSubmit={handleSaveLog} className="space-y-4 text-xs font-sans text-left">
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-sans font-semibold uppercase text-neutral-400 tracking-wider">Calendar Month Picker</label>
+              <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Calendar Month Picker</label>
               <input
                 type="month"
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-white border border-neutral-200 rounded-xl py-2 px-3 text-neutral-800 focus:border-neutral-400 outline-none font-sans"
+                className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-3 px-3.5 text-neutral-800 dark:text-white focus:border-neutral-400 dark:focus:border-neutral-700 outline-none font-sans shadow-xs"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Gross Revenue MRR ($)</label>
+              <div className="flex items-center justify-between">
+                <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Gross Revenue MRR ($)</label>
+                <select
+                  value={revenueCurrency}
+                  onChange={(e) => setRevenueCurrency(e.target.value)}
+                  className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
+                >
+                  {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
+                </select>
+              </div>
               <input
                 type="number"
                 required
                 value={revenue}
                 onChange={(e) => setRevenue(e.target.value)}
                 placeholder="0.00"
-                className="w-full bg-white border border-neutral-200 rounded-xl py-2 px-3 text-neutral-800 text-xs font-semibold outline-none focus:border-neutral-400"
+                className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2.5 px-3 text-neutral-800 dark:text-white text-xs font-semibold outline-none focus:border-neutral-450 shadow-xs"
               />
+              {parseFloat(revenue) > 0 && revenueCurrency !== primaryCurrency && (
+                <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
+                  ≈ {formatMoney(convertAmount(parseFloat(revenue), revenueCurrency, primaryCurrency, rates), primaryCurrency)}
+                </span>
+              )}
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Operational Net Profit ($)</label>
+              <div className="flex items-center justify-between">
+                <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Operational Net Profit ($)</label>
+                <select
+                  value={profitCurrency}
+                  onChange={(e) => setProfitCurrency(e.target.value)}
+                  className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
+                >
+                  {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
+                </select>
+              </div>
               <input
                 type="number"
                 required
                 value={profit}
                 onChange={(e) => setProfit(e.target.value)}
                 placeholder="0.00"
-                className="w-full bg-white border border-neutral-200 rounded-xl py-2 px-3 text-neutral-800 text-xs font-semibold outline-none focus:border-neutral-400"
+                className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2.5 px-3 text-neutral-800 dark:text-white text-xs font-semibold outline-none focus:border-neutral-450 shadow-xs"
               />
+              {parseFloat(profit) > 0 && profitCurrency !== primaryCurrency && (
+                <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
+                  ≈ {formatMoney(convertAmount(parseFloat(profit), profitCurrency, primaryCurrency, rates), primaryCurrency)}
+                </span>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
-                <label className="block text-[9px] font-mono uppercase text-neutral-405 tracking-wide font-medium">Burn Rate ($/mo)</label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-[9px] font-mono uppercase text-neutral-405 dark:text-neutral-500 tracking-wide font-medium">Burn Rate ($)</label>
+                  <select
+                    value={burnRateCurrency}
+                    onChange={(e) => setBurnRateCurrency(e.target.value)}
+                    className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200 font-sans"
+                  >
+                    {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
+                  </select>
+                </div>
                 <input
                   type="number"
                   value={burnRate}
                   onChange={(e) => setBurnRate(e.target.value)}
                   placeholder="0.00"
-                  className="w-full bg-white border border-neutral-200 rounded-xl py-2 px-3 text-neutral-800 text-xs font-semibold outline-none focus:border-neutral-400"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2.5 px-3 text-neutral-800 dark:text-white text-xs font-semibold outline-none focus:border-neutral-450 shadow-xs"
                 />
+                {parseFloat(burnRate) > 0 && burnRateCurrency !== primaryCurrency && (
+                  <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
+                    ≈ {formatMoney(convertAmount(parseFloat(burnRate), burnRateCurrency, primaryCurrency, rates), primaryCurrency)}
+                  </span>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[9px] font-mono uppercase text-neutral-405 tracking-wide font-medium">Runway (Months)</label>
+                <label className="block text-[9px] font-mono uppercase text-neutral-405 dark:text-neutral-500 tracking-wide font-medium">Runway (Mo)</label>
                 <input
                   type="number"
                   value={runway}
                   onChange={(e) => setRunway(e.target.value)}
                   placeholder="e.g. 18"
-                  className="w-full bg-white border border-neutral-200 rounded-xl py-2 px-3 text-neutral-800 text-xs font-semibold outline-none focus:border-neutral-400"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2.5 px-3 text-neutral-800 dark:text-white text-xs font-semibold outline-none focus:border-neutral-450 shadow-xs"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Active Paying Clients (count)</label>
+              <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Active Paying Clients (count)</label>
               <input
                 type="number"
                 value={customers}
                 onChange={(e) => setCustomers(e.target.value)}
                 placeholder="e.g. 250"
-                className="w-full bg-white border border-neutral-200 rounded-xl py-2 px-3 text-neutral-800 text-xs font-semibold outline-none focus:border-neutral-400"
+                className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-3 px-3.5 text-neutral-855 dark:text-white text-xs font-semibold outline-none focus:border-neutral-450 shadow-xs"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-sans font-semibold uppercase text-neutral-400 tracking-wider">KPI Objectives & Milestones</label>
+              <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">KPI Objectives & Milestones</label>
               <textarea
                 value={kpis}
                 onChange={(e) => setKpis(e.target.value)}
                 placeholder="Launch SaaS beta, increase client conversions by 15%..."
                 rows={3}
-                className="w-full bg-white border border-neutral-200 rounded-xl py-2 px-3 text-neutral-850 focus:border-neutral-400 outline-none text-xs"
+                className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-3 px-3.5 text-neutral-850 dark:text-white focus:border-neutral-400 dark:focus:border-neutral-700 outline-none text-xs shadow-xs"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full bg-[#828282] hover:bg-[#6c6c6c] text-white font-bold py-3 px-4 rounded-xl text-center uppercase tracking-wider block shadow-sm cursor-pointer transition-colors mt-6"
+              className="w-full bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white font-semibold py-3 px-4 rounded-xl text-center uppercase tracking-wider block shadow-sm cursor-pointer transition-all mt-6 border border-transparent dark:border-neutral-700/50"
             >
               Deploy Business Snapshot
             </button>

@@ -291,31 +291,31 @@ export default function NetWorth({ userId, transactions = [] }: NetWorthProps) {
   const allocation = getAllocationData();
 
   return (
-    <div id="networth-ledger-panel" className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-neutral-800 font-sans text-left">
+    <div id="networth-ledger-panel" className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-neutral-800 dark:text-neutral-200 font-sans text-left animate-fade-in max-w-5xl mx-auto pb-12">
       {/* Top net worth banner widget */}
-      <div className="lg:col-span-3 bg-white border border-neutral-200/80 rounded-[24px] p-6 relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)]">
+      <div className="lg:col-span-3 bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-[0_4px_12px_rgb(0,0,0,0.01)] hover:border-neutral-300 dark:hover:border-neutral-700 transition-all">
         <div>
-          <span className="text-xs font-semibold text-neutral-400 uppercase tracking-widest block font-sans">Compounded Private Net Worth</span>
-          <span className="text-4xl font-extrabold text-neutral-950 mt-2 block tracking-tight">
+          <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest block font-sans">Compounded Private Net Worth</span>
+          <span className="text-4xl font-bold text-neutral-905 dark:text-white mt-2 block tracking-tight font-sans">
             {formatMoney(displayNetWorth, primaryCurrency)}
           </span>
-          <p className="text-[10px] text-neutral-400 font-mono mt-1.5 uppercase tracking-wider font-bold">
-            Reporting Base: {primaryCurrency} | Updated: {activeEntry ? new Date(activeEntry.updatedAt).toLocaleString() : "No baseline snapshots recorded."}
+          <p className="text-[10px] text-neutral-400 dark:text-neutral-500 font-mono mt-1.5 uppercase tracking-wider font-semibold">
+            Base: {primaryCurrency} | Updated: {activeEntry ? new Date(activeEntry.updatedAt).toLocaleDateString() : "No baseline snapshots."}
           </p>
         </div>
  
         {/* Assets & Liabilities balances split */}
         <div className="flex flex-wrap gap-8">
           <div className="border-l-2 border-emerald-500 pl-4 py-1">
-            <span className="text-[10px] font-mono text-neutral-400 block uppercase tracking-wider">Aggregate Asset Base</span>
-            <span className="text-xl font-bold text-neutral-900 mt-1 block">
+            <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500 block uppercase tracking-wider font-bold">Aggregate Asset Base</span>
+            <span className="text-xl font-bold text-neutral-900 dark:text-white mt-1 block font-sans">
               {formatMoney(displayAssets, primaryCurrency)}
             </span>
           </div>
  
-          <div className="border-l-2 border-[#d23f3f] pl-4 py-1">
-            <span className="text-[10px] font-mono text-neutral-400 block uppercase tracking-wider">Liability / Debt Ceiling</span>
-            <span className="text-xl font-bold text-neutral-900 mt-1 block">
+          <div className="border-l-2 border-red-500 pl-4 py-1">
+            <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500 block uppercase tracking-wider font-bold">Liability / Debt Ceiling</span>
+            <span className="text-xl font-bold text-neutral-900 dark:text-white mt-1 block font-sans">
               {formatMoney(displayLiabilities, primaryCurrency)}
             </span>
           </div>
@@ -323,17 +323,17 @@ export default function NetWorth({ userId, transactions = [] }: NetWorthProps) {
       </div>
  
       {/* Main Historical History Matrix & Graphics */}
-      <div className="lg:col-span-2 space-y-6">
+      <div className="lg:col-span-2 space-y-8">
         {/* Dynamic Asset Allocation Visualizer */}
         {activeEntry && allocation.length > 0 && (
-          <div className="bg-white border border-neutral-200/80 rounded-[24px] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)]">
-            <div className="flex items-center gap-2 mb-4 border-b border-neutral-100 pb-3">
-              <Percent className="text-neutral-500" size={16} />
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left">
+            <div className="flex items-center gap-2 mb-4 border-b border-neutral-100 dark:border-neutral-850 pb-3">
+              <Percent className="text-neutral-550 dark:text-neutral-400" size={15} />
               <h2 className="text-xs font-mono uppercase tracking-widest font-bold text-neutral-400">Asset Allocation Breakdown</h2>
             </div>
  
             {/* Allocation bars stacked */}
-            <div className="w-full flex h-4 rounded-full overflow-hidden bg-neutral-100 mb-6">
+            <div className="w-full flex h-3.5 rounded-full overflow-hidden bg-neutral-100 dark:bg-neutral-800 mb-6">
               {allocation.map((item, index) => (
                 <div 
                   key={index} 
@@ -345,13 +345,13 @@ export default function NetWorth({ userId, transactions = [] }: NetWorthProps) {
             </div>
  
             {/* Legend checklist */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-5">
               {allocation.map((item, index) => (
                 <div key={index} className="flex items-center gap-2.5">
                   <div className={`w-3 h-3 rounded-md ${item.color} shrink-0`} />
                   <div>
-                    <span className="text-xs font-semibold text-neutral-800 block leading-none">{item.name}</span>
-                    <span className="text-[10px] font-mono text-neutral-400 leading-none mt-1 block">{formatMoney(item.val, primaryCurrency)} ({item.percentage}%)</span>
+                    <span className="text-xs font-bold text-neutral-800 dark:text-neutral-300 block leading-none">{item.name}</span>
+                    <span className="text-[10px] font-mono text-neutral-450 dark:text-neutral-500 leading-none mt-1 block">{formatMoney(item.val, primaryCurrency)} ({item.percentage}%)</span>
                   </div>
                 </div>
               ))}
@@ -360,47 +360,47 @@ export default function NetWorth({ userId, transactions = [] }: NetWorthProps) {
         )}
  
         {/* Log History */}
-        <div className="bg-white border border-neutral-200/80 rounded-[24px] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)]">
-          <div className="flex items-center justify-between border-b border-neutral-100 pb-3.5 mb-4">
-            <span className="font-extrabold text-xs font-sans tracking-widest uppercase text-neutral-400">Historical Snapshot Ledger</span>
-            <Calendar size={15} className="text-neutral-400" />
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)]">
+          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-3.5 mb-4">
+            <span className="font-semibold text-xs font-sans tracking-widest uppercase text-neutral-400 dark:text-neutral-500">Historical Snapshot Ledger</span>
+            <Calendar size={14} className="text-neutral-400 dark:text-neutral-500" />
           </div>
  
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center space-y-2">
-              <RefreshCw className="animate-spin text-neutral-400" size={20} />
+              <RefreshCw className="animate-spin text-neutral-400" size={18} />
               <span className="text-xs text-neutral-400 font-mono">LOADING SNAPSHOTS...</span>
             </div>
           ) : history.length === 0 ? (
-            <div className="py-16 text-center text-xs text-neutral-400 font-mono">
+            <div className="py-16 text-center text-xs text-neutral-400 dark:text-neutral-505 font-mono">
               NO HISTORY SNAPSHOTS RECORDED YET. FILL IN PARAMETERS TO DEPLOY.
             </div>
           ) : (
-            <div className="divide-y divide-neutral-100 max-h-[360px] overflow-y-auto pr-2 custom-scrollbar">
+            <div className="divide-y divide-neutral-100 dark:divide-neutral-850 max-h-[380px] overflow-y-auto pr-1.5 custom-scrollbar">
               {history.map((entry) => (
-                <div key={entry.id} className="py-4 flex items-center justify-between hover:bg-neutral-50 px-2 rounded-2xl transition-colors group">
+                <div key={entry.id} className="py-4 flex items-center justify-between hover:bg-neutral-50 dark:hover:bg-neutral-850/30 px-3 rounded-2xl transition-colors group">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-neutral-100 border border-neutral-200 flex items-center justify-center text-xs font-mono text-neutral-500">
+                    <div className="w-8 h-8 rounded-lg bg-neutral-50 dark:bg-neutral-850 border border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-[11px] font-mono text-neutral-500 font-bold">
                       {entry.date.slice(5)}
                     </div>
                     <div>
-                      <span className="text-xs font-mono text-neutral-400 block">{entry.date}</span>
-                      <span className="text-sm font-semibold text-neutral-900 tracking-tight">Net Capital: {formatMoney(entry.netWorth, primaryCurrency)}</span>
+                      <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500 block">{entry.date}</span>
+                      <span className="text-xs font-bold text-neutral-900 dark:text-white tracking-tight">Net Balance: {formatMoney(entry.netWorth, primaryCurrency)}</span>
                     </div>
                   </div>
  
-                  <div className="flex items-center gap-3.5">
+                  <div className="flex items-center gap-3">
                     <button
                       onClick={() => populateFields(entry)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-sans border border-neutral-200 bg-white px-2.5 py-1 rounded-xl hover:border-neutral-400 text-neutral-600 font-medium cursor-pointer shadow-sm"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-850 px-2.5 py-1.5 rounded-xl hover:border-neutral-400 dark:hover:border-neutral-700 text-neutral-600 dark:text-neutral-300 cursor-pointer shadow-sm"
                     >
-                      EDIT BALANCES
+                      EDIT SNAPSHOT
                     </button>
                     <button
                       onClick={() => handleDeleteEntry(entry.id)}
-                      className="text-neutral-400 hover:text-red-500 p-1.5 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                      className="text-neutral-400 hover:text-red-500 dark:text-neutral-505 dark:hover:text-red-400 p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors cursor-pointer"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>
@@ -412,242 +412,226 @@ export default function NetWorth({ userId, transactions = [] }: NetWorthProps) {
  
       {/* Snapshot Ledger Insertion Form */}
       <div>
-        <div className="bg-white border border-neutral-200/80 rounded-[24px] p-6 sticky top-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)]">
-          <div className="flex items-center justify-between border-b border-neutral-100 pb-3.5 mb-4">
-            <span className="font-extrabold text-xs font-sans tracking-widest uppercase text-neutral-400 font-semibold">Snapshot Asset Form</span>
-            <PlusCircle size={15} className="text-neutral-400" />
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 sticky top-6 shadow-[0_4px_12px_rgb(0,0,0,0.01)]">
+          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-3.5 mb-5">
+            <span className="font-semibold text-xs font-sans tracking-widest uppercase text-neutral-400 dark:text-neutral-505">Snapshot Asset Form</span>
+            <PlusCircle size={14} className="text-neutral-400 dark:text-neutral-500" />
           </div>
  
-          <form onSubmit={handleSaveEntry} className="space-y-3.5 text-xs font-sans text-left">
+          <form onSubmit={handleSaveEntry} className="space-y-4 text-xs font-sans text-left">
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-mono uppercase text-neutral-400 tracking-wider">Snapshot Date</label>
+              <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Snapshot Date</label>
               <input
                 type="date"
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-white border border-neutral-200 rounded-xl py-2 px-3 text-neutral-800 focus:border-neutral-400 outline-none font-sans"
+                className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-3 px-3.5 text-neutral-800 dark:text-white focus:border-neutral-400 dark:focus:border-neutral-700 outline-none font-sans shadow-xs"
               />
             </div>
  
             {/* Assets Grid */}
-            <div className="flex items-center justify-between border-b border-neutral-100 pb-1 mt-4">
-              <h3 className="text-[10px] font-extrabold text-neutral-400 uppercase tracking-widest">Assets Baseline</h3>
-              <span className="text-[9px] font-mono text-neutral-400 font-semibold uppercase">Choose Currency Inside Label</span>
+            <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-1 mt-4">
+              <h3 className="text-[10px] font-bold text-neutral-400 dark:text-neutral-505 uppercase tracking-widest">Assets Baseline</h3>
+              <span className="text-[8.5px] font-mono text-neutral-400 uppercase tracking-wide">Currency</span>
             </div>
             
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-3.5">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Liquid Cash</label>
+                  <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Liquid Cash</label>
                   <select
                     value={cashCurrency}
                     onChange={(e) => setCashCurrency(e.target.value)}
-                    className="text-[9px] font-mono text-neutral-400 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700"
+                    className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
                   >
                     {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
                   </select>
                 </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={cash}
-                    onChange={(e) => setCash(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-white border border-neutral-200 rounded-xl py-1.5 px-2.5 text-neutral-800 focus:border-neutral-450 text-xs font-semibold outline-none"
-                  />
-                </div>
+                <input
+                  type="number"
+                  value={cash}
+                  onChange={(e) => setCash(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2 px-3 text-neutral-800 dark:text-white focus:border-neutral-450 outline-none font-semibold text-xs shadow-xs"
+                />
                 {parseFloat(cash) > 0 && cashCurrency !== primaryCurrency && (
-                  <span className="text-[8.5px] font-mono text-emerald-600 block mt-0.5 text-right">
+                  <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
                     ≈ {formatMoney(convertAmount(parseFloat(cash), cashCurrency, primaryCurrency, rates), primaryCurrency)}
                   </span>
                 )}
               </div>
  
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Bank Accounts</label>
+                  <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Bank Accounts</label>
                   <select
                     value={bankAccountsCurrency}
                     onChange={(e) => setBankAccountsCurrency(e.target.value)}
-                    className="text-[9px] font-mono text-neutral-400 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700"
+                    className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
                   >
                     {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
                   </select>
                 </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={bankAccounts}
-                    onChange={(e) => setBankAccounts(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-white border border-neutral-200 rounded-xl py-1.5 px-2.5 text-neutral-800 focus:border-neutral-450 text-xs font-semibold outline-none"
-                  />
-                </div>
+                <input
+                  type="number"
+                  value={bankAccounts}
+                  onChange={(e) => setBankAccounts(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2 px-3 text-neutral-800 dark:text-white focus:border-neutral-450 outline-none font-semibold text-xs shadow-xs"
+                />
                 {parseFloat(bankAccounts) > 0 && bankAccountsCurrency !== primaryCurrency && (
-                  <span className="text-[8.5px] font-mono text-emerald-600 block mt-0.5 text-right">
+                  <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
                     ≈ {formatMoney(convertAmount(parseFloat(bankAccounts), bankAccountsCurrency, primaryCurrency, rates), primaryCurrency)}
                   </span>
                 )}
               </div>
  
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">MFS / Mobile</label>
+                  <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">MFS / Mobile</label>
                   <select
                     value={mobileBankingCurrency}
                     onChange={(e) => setMobileBankingCurrency(e.target.value)}
-                    className="text-[9px] font-mono text-neutral-400 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700"
+                    className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
                   >
                     {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
                   </select>
                 </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={mobileBanking}
-                    onChange={(e) => setMobileBanking(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-white border border-neutral-200 rounded-xl py-1.5 px-2.5 text-neutral-800 focus:border-neutral-450 text-xs font-semibold outline-none"
-                  />
-                </div>
+                <input
+                  type="number"
+                  value={mobileBanking}
+                  onChange={(e) => setMobileBanking(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2 px-3 text-neutral-800 dark:text-white focus:border-neutral-450 outline-none font-semibold text-xs shadow-xs"
+                />
                 {parseFloat(mobileBanking) > 0 && mobileBankingCurrency !== primaryCurrency && (
-                  <span className="text-[8.5px] font-mono text-emerald-600 block mt-0.5 text-right">
+                  <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
                     ≈ {formatMoney(convertAmount(parseFloat(mobileBanking), mobileBankingCurrency, primaryCurrency, rates), primaryCurrency)}
                   </span>
                 )}
               </div>
  
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Stocks / Bonds</label>
+                  <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Stocks / Bonds</label>
                   <select
                     value={investmentsCurrency}
                     onChange={(e) => setInvestmentsCurrency(e.target.value)}
-                    className="text-[9px] font-mono text-neutral-400 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700"
+                    className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
                   >
                     {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
                   </select>
                 </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={investments}
-                    onChange={(e) => setInvestments(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-white border border-neutral-200 rounded-xl py-1.5 px-2.5 text-neutral-800 focus:border-neutral-450 text-xs font-semibold outline-none"
-                  />
-                </div>
+                <input
+                  type="number"
+                  value={investments}
+                  onChange={(e) => setInvestments(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2 px-3 text-neutral-800 dark:text-white focus:border-neutral-450 outline-none font-semibold text-xs shadow-xs"
+                />
                 {parseFloat(investments) > 0 && investmentsCurrency !== primaryCurrency && (
-                  <span className="text-[8.5px] font-mono text-emerald-600 block mt-0.5 text-right">
+                  <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
                     ≈ {formatMoney(convertAmount(parseFloat(investments), investmentsCurrency, primaryCurrency, rates), primaryCurrency)}
                   </span>
                 )}
               </div>
  
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Crypto Holdings</label>
+                  <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Crypto</label>
                   <select
                     value={cryptoCurrency}
                     onChange={(e) => setCryptoCurrency(e.target.value)}
-                    className="text-[9px] font-mono text-neutral-400 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700"
+                    className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
                   >
                     {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
                   </select>
                 </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={crypto}
-                    onChange={(e) => setCrypto(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-white border border-neutral-200 rounded-xl py-1.5 px-2.5 text-neutral-800 focus:border-neutral-450 text-xs font-semibold outline-none"
-                  />
-                </div>
+                <input
+                  type="number"
+                  value={crypto}
+                  onChange={(e) => setCrypto(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2 px-3 text-neutral-800 dark:text-white focus:border-neutral-455 outline-none font-semibold text-xs shadow-xs"
+                />
                 {parseFloat(crypto) > 0 && cryptoCurrency !== primaryCurrency && (
-                  <span className="text-[8.5px] font-mono text-emerald-600 block mt-0.5 text-right">
+                  <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
                     ≈ {formatMoney(convertAmount(parseFloat(crypto), cryptoCurrency, primaryCurrency, rates), primaryCurrency)}
                   </span>
                 )}
               </div>
  
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Real Estate</label>
+                  <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Real Estate</label>
                   <select
                     value={realEstateCurrency}
                     onChange={(e) => setRealEstateCurrency(e.target.value)}
-                    className="text-[9px] font-mono text-neutral-400 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700"
+                    className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
                   >
                     {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
                   </select>
                 </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={realEstate}
-                    onChange={(e) => setRealEstate(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-white border border-neutral-200 rounded-xl py-1.5 px-2.5 text-neutral-800 focus:border-neutral-450 text-xs font-semibold outline-none"
-                  />
-                </div>
+                <input
+                  type="number"
+                  value={realEstate}
+                  onChange={(e) => setRealEstate(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2 px-3 text-neutral-800 dark:text-white focus:border-neutral-450 outline-none font-semibold text-xs shadow-xs"
+                />
                 {parseFloat(realEstate) > 0 && realEstateCurrency !== primaryCurrency && (
-                  <span className="text-[8.5px] font-mono text-emerald-600 block mt-0.5 text-right">
+                  <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
                     ≈ {formatMoney(convertAmount(parseFloat(realEstate), realEstateCurrency, primaryCurrency, rates), primaryCurrency)}
                   </span>
                 )}
               </div>
  
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Business Equity</label>
+                  <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Biz Equity</label>
                   <select
                     value={businessEquityCurrency}
                     onChange={(e) => setBusinessEquityCurrency(e.target.value)}
-                    className="text-[9px] font-mono text-neutral-400 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700"
+                    className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
                   >
                     {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
                   </select>
                 </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={businessEquity}
-                    onChange={(e) => setBusinessEquity(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-white border border-neutral-200 rounded-xl py-1.5 px-2.5 text-neutral-800 focus:border-neutral-450 text-xs font-semibold outline-none"
-                  />
-                </div>
+                <input
+                  type="number"
+                  value={businessEquity}
+                  onChange={(e) => setBusinessEquity(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2 px-3 text-neutral-800 dark:text-white focus:border-neutral-450 outline-none font-semibold text-xs shadow-xs"
+                />
                 {parseFloat(businessEquity) > 0 && businessEquityCurrency !== primaryCurrency && (
-                  <span className="text-[8.5px] font-mono text-emerald-600 block mt-0.5 text-right">
+                  <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
                     ≈ {formatMoney(convertAmount(parseFloat(businessEquity), businessEquityCurrency, primaryCurrency, rates), primaryCurrency)}
                   </span>
                 )}
               </div>
  
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide font-medium">Receivables</label>
+                  <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Receivables</label>
                   <select
                     value={receivablesCurrency}
                     onChange={(e) => setReceivablesCurrency(e.target.value)}
-                    className="text-[9px] font-mono text-neutral-400 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700"
+                    className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
                   >
                     {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
                   </select>
                 </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={receivables}
-                    onChange={(e) => setReceivables(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full bg-white border border-neutral-200 rounded-xl py-1.5 px-2.5 text-neutral-800 focus:border-neutral-450 text-xs font-semibold outline-none"
-                  />
-                </div>
+                <input
+                  type="number"
+                  value={receivables}
+                  onChange={(e) => setReceivables(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2 px-3 text-neutral-800 dark:text-white focus:border-neutral-450 outline-none font-semibold text-xs shadow-xs"
+                />
                 {parseFloat(receivables) > 0 && receivablesCurrency !== primaryCurrency && (
-                  <span className="text-[8.5px] font-mono text-emerald-600 block mt-0.5 text-right">
+                  <span className="text-[8.5px] font-mono text-emerald-600 dark:text-emerald-400 block mt-0.5 text-right leading-none">
                     ≈ {formatMoney(convertAmount(parseFloat(receivables), receivablesCurrency, primaryCurrency, rates), primaryCurrency)}
                   </span>
                 )}
@@ -655,15 +639,15 @@ export default function NetWorth({ userId, transactions = [] }: NetWorthProps) {
             </div>
  
             {/* Liabilities Grid */}
-            <h3 className="text-[10px] font-extrabold text-[#d23f3f] uppercase tracking-widest border-b border-neutral-100 pb-1 mt-4">Liabilities / Debts</h3>
+            <h3 className="text-[10px] font-bold text-red-500 uppercase tracking-widest border-b border-neutral-100 dark:border-neutral-850 pb-1 mt-4">Liabilities & Debts</h3>
             
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="block text-[9px] font-mono uppercase text-neutral-400 tracking-wide">Total Loan/Payable Balance</label>
+                <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Total Loan/Payable</label>
                 <select
                   value={liabilitiesCurrency}
                   onChange={(e) => setLiabilitiesCurrency(e.target.value)}
-                  className="text-[9px] font-mono text-neutral-400 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700"
+                  className="text-[9px] font-mono text-neutral-405 dark:text-neutral-450 bg-transparent border-none outline-none cursor-pointer font-bold hover:text-neutral-700 dark:hover:text-neutral-200"
                 >
                   {SUPPORTED_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
                 </select>
@@ -673,34 +657,34 @@ export default function NetWorth({ userId, transactions = [] }: NetWorthProps) {
                 value={liabilities}
                 onChange={(e) => setLiabilities(e.target.value)}
                 placeholder="0.00"
-                className="w-full bg-white border border-neutral-200 rounded-xl py-2 px-3 text-neutral-800 focus:border-[#d23f3f] text-xs font-semibold outline-none"
+                className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-3 px-3.5 text-neutral-800 dark:text-white focus:border-red-500 outline-none font-semibold text-xs shadow-xs"
               />
               {parseFloat(liabilities) > 0 && liabilitiesCurrency !== primaryCurrency && (
-                <span className="text-[8.5px] font-mono text-[#d23f3f] block mt-0.5 text-right">
+                <span className="text-[8.5px] font-mono text-red-500 dark:text-red-400 block mt-0.5 text-right leading-none">
                   ≈ {formatMoney(convertAmount(parseFloat(liabilities), liabilitiesCurrency, primaryCurrency, rates), primaryCurrency)}
                 </span>
               )}
             </div>
  
             {/* Live calculated values inside form */}
-            <div className="bg-neutral-50 rounded-2xl p-3.5 border border-neutral-150 text-[11px] font-mono space-y-1 mt-4 shadow-sm">
+            <div className="bg-neutral-50 dark:bg-neutral-850/50 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-800 text-[11px] font-mono space-y-1.5 mt-4 shadow-xs">
               <div className="flex justify-between">
-                <span className="text-[#8e8e8e]">Form Sum Assets:</span>
-                <span className="text-neutral-800 font-semibold">{formatMoney(sums.assets, primaryCurrency)}</span>
+                <span className="text-neutral-400 dark:text-neutral-500 font-semibold">Form Sum Assets:</span>
+                <span className="text-neutral-800 dark:text-neutral-200 font-bold">{formatMoney(sums.assets, primaryCurrency)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#8e8e8e]">Form Sum Debt:</span>
-                <span className="text-[#d23f3f] font-semibold">{formatMoney(sums.liabilities, primaryCurrency)}</span>
+                <span className="text-neutral-400 dark:text-neutral-500 font-semibold">Form Sum Debt:</span>
+                <span className="text-red-500 dark:text-red-400 font-bold">-{formatMoney(sums.liabilities, primaryCurrency)}</span>
               </div>
-              <div className="flex justify-between border-t border-neutral-100 pt-1.5 text-xs font-bold">
-                <span className="text-neutral-800">Calculated Net Worth:</span>
-                <span className="text-neutral-900">{formatMoney(sums.net, primaryCurrency)}</span>
+              <div className="flex justify-between border-t border-neutral-200/50 dark:border-neutral-800 pt-2 text-xs font-bold">
+                <span className="text-neutral-800 dark:text-neutral-200">Calculated Net Worth:</span>
+                <span className="text-neutral-950 dark:text-white font-extrabold">{formatMoney(sums.net, primaryCurrency)}</span>
               </div>
             </div>
  
             <button
               type="submit"
-              className="w-full bg-[#828282] hover:bg-[#6c6c6c] text-white font-bold py-3 px-4 rounded-xl text-center uppercase tracking-wider block shadow-sm cursor-pointer transition-colors mt-6"
+              className="w-full bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white font-semibold py-3 px-4 rounded-xl text-center uppercase tracking-wider block shadow-sm cursor-pointer transition-all mt-6 border border-transparent dark:border-neutral-700/50"
             >
               Deploy Snapshot
             </button>

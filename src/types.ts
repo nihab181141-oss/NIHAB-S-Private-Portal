@@ -108,3 +108,44 @@ export interface AIDecisionLog {
   type: "query" | "cfo_briefing" | "what_if" | "decision";
   timestamp: string;
 }
+
+export interface StudyTask {
+  id: string;
+  title: string;
+  subject: string;
+  goalLevel: "daily" | "weekly" | "monthly" | "exam";
+  priority: "low" | "medium" | "high" | "critical";
+  status: "pending" | "completed" | "archived";
+  dueDate: string | null;
+  dueTime: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BusinessIdea {
+  id: string;
+  name: string;
+  description: string;
+  mission?: string;
+  vision?: string;
+  industry?: string;
+  targetMarket?: string;
+  targetCustomer?: string;
+  product?: string;
+  revenueModel?: string;
+  pricing?: string;
+  customerSegments?: string;
+  distributionChannels?: string;
+  competitiveAdvantages?: string;
+  startupCost?: number;
+  monthlyExpenses?: number;
+  revenueForecast?: number;
+  profitForecast?: number;
+  breakEven?: string;
+  funding?: number;
+  notes?: string;
+  aiSummary?: string;
+  createdAt: string;
+  updatedAt: string;
+  status: "idea" | "researching" | "building" | "testing" | "launching" | "active";
+}

@@ -91,6 +91,28 @@ service cloud.firestore {
         && data.get('answer', '') is string && data.get('answer', '').size() <= 50000;
     }
 
+    function isValidBusinessIdea(data) {
+      return data.get('id', '') is string && data.get('id', '').size() <= 128
+        && data.get('name', '') is string && data.get('name', '').size() <= 256
+        && data.get('description', '') is string && data.get('description', '').size() <= 50000
+        && data.get('createdAt', '') is string && data.get('createdAt', '').size() <= 32
+        && data.get('updatedAt', '') is string && data.get('updatedAt', '').size() <= 32
+        && (data.get('status', 'idea') in ["idea", "researching", "building", "testing", "launching", "active"]);
+    }
+
+    function isValidStudyTask(data) {
+      return data.get('id', '') is string && data.get('id', '').size() <= 128
+        && data.get('title', '') is string && data.get('title', '').size() <= 500
+        && data.get('subject', '') is string && data.get('subject', '').size() <= 100
+        && (data.get('goalLevel', 'daily') in ["daily", "weekly", "monthly", "exam"])
+        && (data.get('priority', 'medium') in ["low", "medium", "high", "critical"])
+        && (data.get('status', 'pending') in ["pending", "completed", "archived"])
+        && (data.get('dueDate', null) == null || data.get('dueDate', '') is string)
+        && (data.get('dueTime', null) == null || data.get('dueTime', '') is string)
+        && data.get('createdAt', '') is string && data.get('createdAt', '').size() <= 32
+        && data.get('updatedAt', '') is string && data.get('updatedAt', '').size() <= 32;
+    }
+
     // Matches block with secure path evaluation
     match /users/{userId} {
       allow get: if isNihab() && userId == request.auth.uid;
@@ -124,6 +146,18 @@ service cloud.firestore {
       match /aidecisions/{decisionId} {
         allow get, list: if isNihab() && userId == request.auth.uid;
         allow create, update: if isNihab() && userId == request.auth.uid && isValidId(decisionId) && isValidAIDecisionLog(incoming());
+        allow delete: if isNihab() && userId == request.auth.uid;
+      }
+
+      match /businessIdeas/{ideaId} {
+        allow get, list: if isNihab() && userId == request.auth.uid;
+        allow create, update: if isNihab() && userId == request.auth.uid && isValidId(ideaId) && isValidBusinessIdea(incoming());
+        allow delete: if isNihab() && userId == request.auth.uid;
+      }
+
+      match /studyTasks/{taskId} {
+        allow get, list: if isNihab() && userId == request.auth.uid;
+        allow create, update: if isNihab() && userId == request.auth.uid && isValidId(taskId) && isValidStudyTask(incoming());
         allow delete: if isNihab() && userId == request.auth.uid;
       }
     }

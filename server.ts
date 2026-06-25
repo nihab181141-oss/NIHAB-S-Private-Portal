@@ -191,6 +191,118 @@ Provide the forecasted numbers and textual behavioral insights in JSON format.`;
   }
 });
 
+// 4. BUSINESS IDEA VOICE CAPTURE PROCESSING
+app.post("/api/ai/process-voice-idea", async (req, res) => {
+  try {
+    const { transcript } = req.body;
+    const ai = getAIClient();
+
+    const systemPrompt = `You are NIHAB's AI Startup Incubator.
+You analyze raw, unstructured voice transcripts about new business ideas and structure them into a highly formatted, actionable business plan summary.
+You must extract and generate:
+- Clean Formatted Summary
+- Core Business Concepts
+- Market Opportunities
+- Immediate Action Items
+
+Respond purely in markdown format using headings.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: `RAW TRANSCRIPT:\n"${transcript}"\n\nPlease structure this into a business plan.`,
+      config: {
+        systemInstruction: systemPrompt,
+        temperature: 0.2,
+      }
+    });
+
+    res.json({ analysis: response.text });
+  } catch (err: any) {
+    console.error("Voice Idea Processing Error: ", err);
+    res.status(500).json({ error: err.message || "Failed to process voice idea." });
+  }
+});
+
+// 5. BUSINESS PLANNER ASSISTANT
+app.post("/api/ai/business-planner", async (req, res) => {
+  try {
+    const { ideaData } = req.body;
+    const ai = getAIClient();
+
+    const systemPrompt = `You are NIHAB's Elite AI Business Planner and Strategist.
+Analyze the provided business idea details and generate comprehensive, highly-actionable insights.
+Provide specific recommendations for:
+- Business Planning & Structuring
+- Revenue Generation & Monetization Models
+- Pricing Suggestions (specific numbers and tiers)
+- Market Opportunities & Target Audience
+- Feature Suggestions (MVP and V2)
+- Startup Roadmap (0-30 days, 30-90 days)
+
+Structure the output in clean, readable Markdown with bold headers and concise bullet points.`;
+
+    const userPrompt = `BUSINESS IDEA DETAILS:
+Name: ${ideaData.name || "Untitled"}
+Description: ${ideaData.description || "N/A"}
+Industry: ${ideaData.industry || "N/A"}
+Target Market: ${ideaData.targetMarket || "N/A"}
+Current Notes: ${ideaData.notes || "N/A"}
+
+Please act as my strategic business planner and provide the comprehensive analysis.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: userPrompt,
+      config: {
+        systemInstruction: systemPrompt,
+        temperature: 0.3,
+      }
+    });
+
+    res.json({ analysis: response.text });
+  } catch (err: any) {
+    console.error("Business Planner Error: ", err);
+    res.status(500).json({ error: err.message || "Failed to run business planner." });
+  }
+});
+
+// 6. STUDY VOICE CAPTURE
+app.post("/api/ai/process-study-voice", async (req, res) => {
+  try {
+    const { transcript } = req.body;
+    const ai = getAIClient();
+
+    const systemPrompt = `You are an AI Study Planner. Extract actionable study tasks from the user's voice transcript.
+Return ONLY a valid JSON array of objects. Each object must have:
+- "title": string (the specific task, e.g. "Biology Chapter 4 Complete")
+- "subject": string (e.g., "Biology", "Chemistry", "Physics", "Higher Math", "English", or custom)
+- "goalLevel": string ("daily", "weekly", "monthly", "exam" - infer from timeframes like "24 hours" -> daily)
+- "priority": string ("low", "medium", "high", "critical" - default to high if imminent)
+
+Do not wrap the JSON in markdown blocks, just return the raw JSON array.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: `TRANSCRIPT:\n"${transcript}"\n\nGenerate tasks.`,
+      config: {
+        systemInstruction: systemPrompt,
+        temperature: 0.1,
+      }
+    });
+    
+    let jsonText = response.text?.trim() || "[]";
+    if (jsonText.startsWith('\`\`\`json')) jsonText = jsonText.substring(7);
+    if (jsonText.startsWith('\`\`\`')) jsonText = jsonText.substring(3);
+    if (jsonText.endsWith('\`\`\`')) jsonText = jsonText.substring(0, jsonText.length - 3);
+
+    const tasks = JSON.parse(jsonText.trim());
+    res.json({ tasks });
+  } catch (err: any) {
+    console.error("Study Voice Processing Error: ", err);
+    res.status(500).json({ error: err.message || "Failed to process voice tasks." });
+  }
+});
+
 // Vite & Static file integration
 async function main() {
   if (process.env.NODE_ENV !== "production") {
