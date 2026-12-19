@@ -4,28 +4,22 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { db, OperationType, handleFirestoreError } from "../firebase";
-import { collection, doc, setDoc, onSnapshot, query, orderBy, limit } from "firebase/firestore";
 import { AIDecisionLog } from "../types";
-import { 
-  PlusCircle, 
-  RefreshCw, 
-  Cpu, 
-  HelpCircle, 
-  TrendingUp, 
-  AlertTriangle, 
-  Sliders, 
-  FileText,
-  BadgeAlert,
+import {
+  subscribeCollection,
+  saveCollectionItem,
+} from "../services/localStore";
+import {
+  RefreshCw,
+  Cpu,
   ListRestart,
-  Heart,
   ChevronRight,
-  TrendingDown
+  Sparkles,
+  Scale,
+  TrendingUp,
 } from "lucide-react";
-import { motion } from "motion/react";
 
 interface CFOAdvisorProps {
-  userId: string;
   financialContext: {
     cashAndBanks: number;
     investments: number;
@@ -49,80 +43,69 @@ interface CFOAdvisorProps {
   };
 }
 
-// Simple fast custom regex markdown formatter component to render server markdown perfectly in React v19
-interface SimpleMarkdownProps {
-  text: string;
-}
-
-function SimpleMarkdown({ text }: SimpleMarkdownProps) {
+function SimpleMarkdown({ text }: { text: string }) {
   if (!text) return null;
-
-  // Split lines
   const lines = text.split("\n");
-  
+
   return (
-    <div className="space-y-2.5 text-neutral-600 dark:text-neutral-300 font-sans text-sm leading-relaxed text-left">
+    <div className="space-y-2.5 text-ink-secondary text-sm leading-relaxed text-left">
       {lines.map((line, idx) => {
         const trimmed = line.trim();
-        
-        // Headers
+
         if (trimmed.startsWith("###")) {
           return (
-            <h4 key={idx} className="text-sm font-bold font-sans uppercase tracking-wider text-neutral-800 dark:text-neutral-200 mt-4 mb-2">
+            <h4 key={idx} className="text-sm font-semibold text-ink mt-4 mb-1.5">
               {trimmed.replace("###", "").trim()}
             </h4>
           );
         }
         if (trimmed.startsWith("##")) {
           return (
-            <h3 key={idx} className="text-base font-bold text-neutral-900 dark:text-white border-b border-neutral-100 dark:border-neutral-850 pb-1.5 mt-5 mb-2.5">
+            <h3
+              key={idx}
+              className="text-base font-semibold text-ink border-b border-divider pb-1.5 mt-5 mb-2"
+            >
               {trimmed.replace("##", "").trim()}
             </h3>
           );
         }
         if (trimmed.startsWith("#")) {
           return (
-            <h2 key={idx} className="text-lg font-extrabold text-neutral-950 dark:text-white mt-6 mb-3 font-sans">
+            <h2 key={idx} className="text-lg font-semibold text-ink mt-5 mb-2.5">
               {trimmed.replace("#", "").trim()}
             </h2>
           );
         }
-
-        // Bullets
         if (trimmed.startsWith("-") || trimmed.startsWith("*")) {
           const content = trimmed.substring(1).trim();
           return (
-            <div key={idx} className="flex items-start gap-2.5 pl-2 text-neutral-600 dark:text-neutral-300">
-              <span className="text-neutral-400 dark:text-neutral-500 mt-1 shrink-0">•</span>
+            <div key={idx} className="flex items-start gap-2.5 pl-2">
+              <span className="text-ink-muted mt-0.5 shrink-0">•</span>
               <span>{parseInlineFormatting(content)}</span>
             </div>
           );
         }
-
-        // Numbered list
         const numMatch = trimmed.match(/^(\d+)\.\s(.*)/);
         if (numMatch) {
           return (
-            <div key={idx} className="flex items-start gap-2.5 pl-2 text-neutral-600 dark:text-neutral-300">
-              <span className="font-mono text-neutral-500 font-semibold shrink-0">{numMatch[1]}.</span>
+            <div key={idx} className="flex items-start gap-2.5 pl-2">
+              <span className="font-mono text-xs text-ink-muted font-semibold mt-0.5 shrink-0">
+                {numMatch[1]}.
+              </span>
               <span>{parseInlineFormatting(numMatch[2])}</span>
             </div>
           );
         }
-
-        // Standard paragraph
         if (trimmed) {
           return <p key={idx}>{parseInlineFormatting(trimmed)}</p>;
         }
-
-        return <div key={idx} className="h-2" />;
+        return <div key={idx} className="h-1.5" />;
       })}
     </div>
   );
 }
 
 function parseInlineFormatting(text: string) {
-  // Simple regex to parse **bold** and `code` formatting
   const boldRegex = /\*\*(.*?)\*\*/g;
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
@@ -132,7 +115,11 @@ function parseInlineFormatting(text: string) {
     if (match.index > lastIndex) {
       parts.push(text.substring(lastIndex, match.index));
     }
-    parts.push(<strong key={match.index} className="text-neutral-900 dark:text-white font-extrabold">{match[1]}</strong>);
+    parts.push(
+      <strong key={match.index} className="text-ink font-semibold">
+        {match[1]}
+      </strong>
+    );
     lastIndex = boldRegex.lastIndex;
   }
 
@@ -143,15 +130,13 @@ function parseInlineFormatting(text: string) {
   return parts.length > 0 ? parts : text;
 }
 
-export default function CFOAdvisor({ 
-  userId, 
-  financialContext, 
-  lifeContext, 
-  businessContext 
+export default function CFOAdvisor({
+  financialContext,
+  lifeContext,
+  businessContext,
 }: CFOAdvisorProps) {
   const [activeTab, setActiveTab] = useState<"cfo" | "decision" | "twin">("cfo");
   const [decisionLogs, setDecisionLogs] = useState<AIDecisionLog[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(true);
 
   // AI CFO State
   const [cfoBriefing, setCfoBriefing] = useState<string>("");
@@ -170,62 +155,46 @@ export default function CFOAdvisor({
   const [twinLoading, setTwinLoading] = useState(false);
   const [scalingFactor, setScalingFactor] = useState("mrr_double");
 
-  const collPath = `users/${userId}/aidecisions`;
-
-  // Sync decision historical logs
   useEffect(() => {
-    setLoadingHistory(true);
-    const q = query(
-      collection(db, "users", userId, "aidecisions"), 
-      orderBy("timestamp", "desc"), 
-      limit(20)
-    );
-    
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const items: AIDecisionLog[] = [];
-      snapshot.forEach((docSnap) => {
-        items.push({ id: docSnap.id, ...docSnap.data() } as AIDecisionLog);
-      });
-      setDecisionLogs(items);
-      setLoadingHistory(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, collPath);
+    const unsub = subscribeCollection("aidecisions", (items) => {
+      setDecisionLogs(items.slice(0, 20));
     });
-
-    return () => unsubscribe();
-  }, [userId]);
+    return () => unsub();
+  }, []);
 
   // Auto-populate latest briefing, decision, and simulation on load
   useEffect(() => {
     if (decisionLogs.length > 0) {
-      const latestBriefing = decisionLogs.find(l => l.type === "cfo_briefing");
+      const latestBriefing = decisionLogs.find((l) => l.type === "cfo_briefing");
       if (latestBriefing && !cfoBriefing) {
         setCfoBriefing(latestBriefing.answer);
-        const scoreMatch = latestBriefing.answer.match(/Health Score:\s*(\d+)/i) || 
-                           latestBriefing.answer.match(/Performance Score:\s*(\d+)/i) || 
-                           latestBriefing.answer.match(/Score:\s*(\d+)/i);
+        const scoreMatch =
+          latestBriefing.answer.match(/Health Score:\s*(\d+)/i) ||
+          latestBriefing.answer.match(/Performance Score:\s*(\d+)/i) ||
+          latestBriefing.answer.match(/Score:\s*(\d+)/i);
         if (scoreMatch && scoreMatch[1]) {
           setFinancialHealthScore(parseInt(scoreMatch[1]));
         }
       }
 
-      const latestDecision = decisionLogs.find(l => l.type === "decision");
+      const latestDecision = decisionLogs.find((l) => l.type === "decision");
       if (latestDecision && !decisionAnswer) {
         setDecisionAnswer(latestDecision.answer);
       }
 
-      const latestTwin = decisionLogs.find(l => l.type === "what_if");
+      const latestTwin = decisionLogs.find((l) => l.type === "what_if");
       if (latestTwin && !twinInsights) {
         setTwinInsights(latestTwin.answer.split("=== JSON")[0]);
         try {
           const jsonPart = latestTwin.answer.split("=== JSON GRAPH DATAFEED ===\n")[1];
           if (jsonPart) setTwinProjections(JSON.parse(jsonPart));
-        } catch (e) {}
+        } catch {
+          // ignore malformed stored projection
+        }
       }
     }
   }, [decisionLogs]);
 
-  // Run AI CFO algorithm
   const generateCFODiagnostics = async () => {
     setGeneratingCfo(true);
     setCfoBriefing("");
@@ -237,50 +206,49 @@ export default function CFOAdvisor({
         body: JSON.stringify({
           financialData: financialContext,
           lifeData: lifeContext,
-          businessData: businessContext
-        })
+          businessData: businessContext,
+        }),
       });
-      
+
       const data = await res.json();
       if (res.ok) {
         setCfoBriefing(data.report);
-        
-        // Extract calculated score if present in response
-        const scoreMatch = data.report.match(/Health Score:\s*(\d+)/i) || data.report.match(/Performance Score:\s*(\d+)/i) || data.report.match(/Score:\s*(\d+)/i);
+
+        const scoreMatch =
+          data.report.match(/Health Score:\s*(\d+)/i) ||
+          data.report.match(/Performance Score:\s*(\d+)/i) ||
+          data.report.match(/Score:\s*(\d+)/i);
         if (scoreMatch && scoreMatch[1]) {
           setFinancialHealthScore(parseInt(scoreMatch[1]));
         } else {
-          // Fallback algorithm run based on liquid cash safety multiple
-          const isLiquid = financialContext.cashAndBanks > (businessContext.burnRate * 6);
+          const isLiquid = financialContext.cashAndBanks > businessContext.burnRate * 6;
           const score = Math.round(
-            (financialContext.savingsRate * 0.4) + 
-            (isLiquid ? 40 : 20) + 
-            (businessContext.runway >= 12 ? 20 : 10)
+            financialContext.savingsRate * 0.4 +
+              (isLiquid ? 40 : 20) +
+              (businessContext.runway >= 12 ? 20 : 10)
           );
           setFinancialHealthScore(Math.min(100, Math.max(10, score)));
         }
 
-        // Persistent save to AI Consult logs
         const id = "cfo_" + Date.now();
-        await setDoc(doc(db, "users", userId, "aidecisions", id), {
+        saveCollectionItem("aidecisions", {
           id,
           question: "System CFO Automated Diagnostics Briefing",
           answer: data.report,
           type: "cfo_briefing",
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         });
       } else {
         throw new Error(data.error || "System CFO diagnostics failure.");
       }
     } catch (err: any) {
       console.error(err);
-      setCfoBriefing(`DEPLOY ERROR: ${err.message || "Failed to trigger AI advisor connection."}`);
+      setCfoBriefing(`Unable to run diagnostics: ${err.message || "Connection error."}`);
     } finally {
       setGeneratingCfo(false);
     }
   };
 
-  // Run Decision Intelligence
   const submitDecisionEvaluation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!decisionQuestion.trim()) return;
@@ -296,24 +264,23 @@ export default function CFOAdvisor({
           financialContext: {
             cash: financialContext.cashAndBanks,
             netWorth: financialContext.netWorth,
-            burn: businessContext.burnRate
+            burn: businessContext.burnRate,
           },
-          questionType
-        })
+          questionType,
+        }),
       });
 
       const data = await res.json();
       if (res.ok) {
         setDecisionAnswer(data.recommendation);
 
-        // Persistent save to Firestore history logs
         const id = "decision_" + Date.now();
-        await setDoc(doc(db, "users", userId, "aidecisions", id), {
+        saveCollectionItem("aidecisions", {
           id,
           question: decisionQuestion,
           answer: data.recommendation,
           type: "decision",
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         });
         setDecisionQuestion("");
       } else {
@@ -321,13 +288,12 @@ export default function CFOAdvisor({
       }
     } catch (err: any) {
       console.error(err);
-      setDecisionAnswer(`DEPLOY ERROR: ${err.message || "Connection refused."}`);
+      setDecisionAnswer(`Unable to evaluate decision: ${err.message || "Connection error."}`);
     } finally {
       setDecisionLoading(false);
     }
   };
 
-  // Run Digital Twin projection Simulation
   const triggerDigitalTwinSimulation = async () => {
     setTwinLoading(true);
     setTwinInsights("");
@@ -341,9 +307,9 @@ export default function CFOAdvisor({
           context: {
             financial: financialContext,
             life: lifeContext,
-            business: businessContext
-          }
-        })
+            business: businessContext,
+          },
+        }),
       });
 
       const data = await res.json();
@@ -353,415 +319,465 @@ export default function CFOAdvisor({
           setTwinProjections(data.projections);
         }
 
-        // Combine to one Firestore log
         const id = "twin_" + Date.now();
-        const combinedText = `${data.insights}\n=== JSON GRAPH DATAFEED ===\n${JSON.stringify(data.projections || [])}`;
-        await setDoc(doc(db, "users", userId, "aidecisions", id), {
+        const combinedText = `${data.insights}\n=== JSON GRAPH DATAFEED ===\n${JSON.stringify(
+          data.projections || []
+        )}`;
+        saveCollectionItem("aidecisions", {
           id,
           question: `Digital Twin Scaling: ${scalingFactor.replace(/_/g, " ")}`,
           answer: combinedText,
           type: "what_if",
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         });
       } else {
         throw new Error(data.error || "Simulation error.");
       }
     } catch (err: any) {
       console.error(err);
-      setTwinInsights(`DEPLOY ERROR: ${err.message || "Could not spin up simulation container."}`);
+      setTwinInsights(`Unable to run simulation: ${err.message || "Connection error."}`);
     } finally {
       setTwinLoading(false);
     }
   };
 
-  return (
-    <div id="cfo-intelligence-pane" className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-neutral-800 dark:text-neutral-200 font-sans text-left animate-fade-in max-w-5xl mx-auto pb-12">
-      
-      {/* Middle Workspace: AI Engine tabs */}
-      <div className="lg:col-span-2 space-y-8">
-        
-        {/* Navigation Selector Tabs */}
-        <div className="flex border-b border-neutral-150 dark:border-neutral-850 gap-6">
-          <button
-            onClick={() => setActiveTab("cfo")}
-            className={`pb-2.5 text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer relative ${
-              activeTab === "cfo" 
-                ? "text-neutral-900 dark:text-white" 
-                : "text-neutral-400 dark:text-neutral-500 hover:text-neutral-600"
-            }`}
-          >
-            AI CFO Diagnostic
-            {activeTab === "cfo" && <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-neutral-900 dark:bg-white" />}
-          </button>
-          
-          <button
-            onClick={() => setActiveTab("decision")}
-            className={`pb-2.5 text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer relative ${
-              activeTab === "decision" 
-                ? "text-neutral-900 dark:text-white" 
-                : "text-neutral-400 dark:text-neutral-500 hover:text-neutral-600"
-            }`}
-          >
-            Decision Matrix
-            {activeTab === "decision" && <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-neutral-900 dark:bg-white" />}
-          </button>
+  const maxTwinValue =
+    twinProjections.length > 0
+      ? Math.max(
+          1,
+          ...twinProjections.map((p) =>
+            Math.max(p.conservative || 0, p.realistic || 0, p.aggressive || 0)
+          )
+        )
+      : 1;
 
-          <button
-            onClick={() => setActiveTab("twin")}
-            className={`pb-2.5 text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer relative ${
-              activeTab === "twin" 
-                ? "text-neutral-900 dark:text-white" 
-                : "text-neutral-400 dark:text-neutral-500 hover:text-neutral-600"
-            }`}
-          >
-            Digital Twin Simulation
-            {activeTab === "twin" && <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-neutral-900 dark:bg-white" />}
-          </button>
+  return (
+    <div id="cfo-intelligence-pane" className="space-y-6 max-w-6xl mx-auto pb-8 text-left">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-[1.08] text-ink">
+            AI CFO Advisor
+          </h1>
+          <p className="text-sm text-ink-secondary mt-1">
+            Automated capital audits, decision analysis, and multi-year growth projections.
+          </p>
         </div>
 
-        {/* TAB 1: AI CFO BRIEFING */}
-        {activeTab === "cfo" && (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="space-y-6"
-          >
-            <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left">
-              <div className="flex items-center justify-between mb-5">
+        {/* Segmented Tab Control */}
+        <div className="inline-flex bg-sage-soft p-1 rounded-2xl self-start overflow-x-auto max-w-full no-scrollbar">
+          {[
+            { id: "cfo" as const, label: "CFO Audit", icon: Sparkles },
+            { id: "decision" as const, label: "Decisions", icon: Scale },
+            { id: "twin" as const, label: "Digital Twin", icon: TrendingUp },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
+                activeTab === tab.id
+                  ? "bg-ink text-card"
+                  : "text-ink-secondary hover:text-ink"
+              }`}
+            >
+              <tab.icon size={13} />
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Main AI Workspace */}
+        <div className="lg:col-span-2 space-y-5">
+          {/* TAB 1: CFO AUDIT */}
+          {activeTab === "cfo" && (
+            <div className="os-card-white p-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-neutral-900 dark:text-white font-sans">Automated CFO Capital Audit</h3>
-                  <p className="text-[10px] text-neutral-400 dark:text-neutral-500 font-mono mt-0.5">RUNS DIAGNOSTICS AGAINST NET WORTH + LIFE METRICS + BUSINESS MRR</p>
+                  <h2 className="text-[17px] font-semibold text-ink">
+                    Automated CFO Capital Audit
+                  </h2>
+                  <p className="text-xs text-ink-secondary mt-0.5">
+                    Analyzes net worth, savings rate, daily discipline, and business MRR.
+                  </p>
                 </div>
                 <button
+                  type="button"
                   onClick={generateCFODiagnostics}
                   disabled={generatingCfo}
-                  className="bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white font-semibold text-xs py-2 px-4 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 transition-all border border-transparent dark:border-neutral-700/50"
+                  className="os-btn-primary px-5 py-2.5 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shrink-0"
                 >
-                  <RefreshCw className={`shrink-0 ${generatingCfo ? "animate-spin" : ""}`} size={12} />
-                  <span>{generatingCfo ? "Analyzing Assets..." : "Trigger Audit"}</span>
+                  <RefreshCw size={14} className={generatingCfo ? "animate-spin" : ""} />
+                  <span>{generatingCfo ? "Analyzing..." : "Trigger Audit"}</span>
                 </button>
               </div>
 
               {generatingCfo && (
-                <div className="py-20 flex flex-col items-center justify-center space-y-3.5 text-neutral-400">
-                  <RefreshCw className="animate-spin text-neutral-400" size={24} />
-                  <span className="text-[10px] text-neutral-450 dark:text-neutral-505 font-mono text-center max-w-xs leading-normal">
-                    CFO ENUMERATING TAX LOGS, BURN-RATES AND PRODUCTIVITY PATTERNS...
-                  </span>
+                <div className="os-card-sage-soft py-14 px-6 flex flex-col items-center justify-center text-center space-y-3">
+                  <RefreshCw className="animate-spin text-ink" size={22} />
+                  <p className="text-sm font-medium text-ink">
+                    Reviewing cash reserves, burn rate, and habit velocity...
+                  </p>
                 </div>
               )}
 
               {!generatingCfo && !cfoBriefing && (
-                <div className="py-20 text-center space-y-4">
-                  <BadgeAlert size={32} className="text-neutral-300 dark:text-neutral-700 mx-auto" />
-                  <div className="max-w-xs mx-auto">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider font-mono mb-1 text-neutral-550 dark:text-neutral-400">Audit Not Triggered</h3>
-                    <p className="text-xs text-neutral-400 dark:text-neutral-500">
-                      Let your AI CFO analyze active capital allocation profiles by triggering an audit above.
-                    </p>
-                  </div>
+                <div className="os-card-sage-soft py-14 px-6 text-center space-y-2">
+                  <Cpu size={28} className="text-ink-muted mx-auto mb-1" />
+                  <h3 className="text-sm font-semibold text-ink">No audit generated yet</h3>
+                  <p className="text-xs text-ink-secondary max-w-sm mx-auto">
+                    Trigger an audit above to receive a tailored review of your financial and lifestyle allocation.
+                  </p>
                 </div>
               )}
 
               {cfoBriefing && !generatingCfo && (
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {financialHealthScore !== null && (
-                    <div className="bg-neutral-50 dark:bg-neutral-950/20 border border-neutral-150 dark:border-neutral-850 rounded-2xl p-4 flex items-center justify-between">
+                    <div className="os-card-sage p-5 flex items-center justify-between gap-4">
                       <div>
-                        <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500 uppercase block">Calculated Master Health Index</span>
-                        <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 block mt-1">{financialHealthScore} / 100</span>
+                        <span className="text-xs font-medium text-ink-secondary block">
+                          Master Health Index
+                        </span>
+                        <span className="text-3xl font-semibold text-ink tabular-nums mt-0.5 block">
+                          {financialHealthScore}
+                          <span className="text-sm text-ink-muted font-normal"> / 100</span>
+                        </span>
                       </div>
-                      {/* Ring score loader */}
-                      <div className="w-12 h-12 rounded-full border-2 border-neutral-200 dark:border-neutral-800 flex items-center justify-center relative overflow-hidden bg-white dark:bg-neutral-900 shrink-0">
-                        <div className="absolute inset-0 bg-emerald-500/10" style={{ height: `${financialHealthScore}%`, top: `${100 - financialHealthScore}%` }} />
-                        <span className="text-xs font-bold font-mono text-emerald-700 dark:text-emerald-400 relative z-10">{financialHealthScore}%</span>
+                      <div className="w-24 h-2.5 bg-track rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-ink rounded-full transition-all duration-500"
+                          style={{ width: `${Math.min(100, Math.max(0, financialHealthScore))}%` }}
+                        />
                       </div>
                     </div>
                   )}
 
-                  <div className="p-5 bg-neutral-50 dark:bg-neutral-950/10 rounded-2xl border border-neutral-150 dark:border-neutral-850 max-h-[500px] overflow-y-auto custom-scrollbar">
+                  <div className="bg-input p-5 rounded-2xl max-h-[500px] overflow-y-auto custom-scrollbar">
                     <SimpleMarkdown text={cfoBriefing} />
                   </div>
                 </div>
               )}
             </div>
-          </motion.div>
-        )}
+          )}
 
-        {/* TAB 2: AI DECISION ENGINE */}
-        {activeTab === "decision" && (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="space-y-6"
-          >
-            {/* Input Form card */}
-            <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left">
-              <h2 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-white border-b border-neutral-100 dark:border-neutral-850 pb-3 mb-4 font-sans">
-                Consult Financial Decision
-              </h2>
-
-              <form onSubmit={submitDecisionEvaluation} className="space-y-4 text-xs font-sans">
-                <div className="space-y-1.5">
-                  <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Decision Category</label>
-                  <select
-                    value={questionType}
-                    onChange={(e) => setQuestionType(e.target.value)}
-                    className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-neutral-800 dark:text-white rounded-xl py-3 px-3 text-xs focus:border-neutral-400 outline-none cursor-pointer font-semibold"
-                  >
-                    <option value="investment_expansion">Investments (Crypto, Stock allotments, Property purchase)</option>
-                    <option value="expense_audit">Liability Outlay (SaaS subscriptions, dev tools, workspace hardware)</option>
-                    <option value="business_scaling">Business Scaling (Hiring, outsourcing, expansion marketing)</option>
-                    <option value="luxury_lifestyle_spend">Lifestyle Spending (Vehicles, travel overlays, premium items)</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Your Question / Scenario</label>
-                  <textarea
-                    required
-                    value={decisionQuestion}
-                    onChange={(e) => setDecisionQuestion(e.target.value)}
-                    placeholder="e.g., Should I buy the MacBook Pro M3 Max for $4,500, or allocate it to BNB crypto node instead? Evaluate runway impact."
-                    rows={3}
-                    className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-3 px-3.5 text-neutral-800 dark:text-white focus:border-neutral-400 outline-none text-xs font-medium"
-                  />
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="submit"
-                    disabled={decisionLoading}
-                    className="bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white font-semibold py-2.5 px-6 rounded-xl uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50 transition-all border border-transparent dark:border-neutral-700/50"
-                  >
-                    {decisionLoading ? (
-                      <>
-                        <RefreshCw className="animate-spin text-white" size={12} />
-                        <span>Simulating Impact...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Audit Opportunity Cost</span>
-                        <ChevronRight size={13} className="text-white" />
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            {/* Response Card */}
-            {decisionAnswer && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left"
-              >
-                <div className="flex items-center gap-1.5 border-b border-neutral-100 dark:border-neutral-850 pb-3 mb-4 text-neutral-800 dark:text-neutral-200">
-                  <Cpu size={14} className="text-neutral-450" />
-                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold">AI Decision Analysis response</span>
-                </div>
-                <div className="p-5 bg-neutral-50 dark:bg-neutral-950/10 rounded-2xl border border-neutral-150 dark:border-neutral-850 max-h-[400px] overflow-y-auto custom-scrollbar">
-                  <SimpleMarkdown text={decisionAnswer} />
-                </div>
-              </motion.div>
-            )}
-          </motion.div>
-        )}
-
-        {/* TAB 3: DIGITAL TWIN SIMULATOR */}
-        {activeTab === "twin" && (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="space-y-6"
-          >
-            {/* Simulation controls */}
-            <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left">
-              <h2 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-white border-b border-neutral-100 dark:border-neutral-850 pb-3 mb-4 font-sans">
-                Digital Twin Scenario Architect
-              </h2>
-
-              <div className="space-y-4 text-xs font-sans">
-                <div className="space-y-1.5">
-                  <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">What If Multiplier Scenario</label>
-                  <select
-                    value={scalingFactor}
-                    onChange={(e) => setScalingFactor(e.target.value)}
-                    className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-neutral-850 dark:text-white rounded-xl py-3 px-3 text-xs focus:border-neutral-400 outline-none cursor-pointer font-semibold"
-                  >
-                    <option value="mrr_double">If business double monthly recurring revenues next year</option>
-                    <option value="mrr_flat_expenses_halved">If revenues remain flat but operating expenses halved</option>
-                    <option value="study_gym_streak">If study streaks and workout metrics hit 95% consistency</option>
-                    <option value="aggressive_crypto_scaleup">If crypto outlay yields 3x capital amplification</option>
-                  </select>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="button"
-                    onClick={triggerDigitalTwinSimulation}
-                    disabled={twinLoading}
-                    className="bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white font-semibold py-2.5 px-6 rounded-xl uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50 transition-all border border-transparent dark:border-neutral-700/50"
-                  >
-                    {twinLoading ? (
-                      <>
-                        <RefreshCw className="animate-spin text-white" size={12} />
-                        <span>Running Projections...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Scale Growth Trajectories</span>
-                        <ChevronRight size={13} className="text-white" />
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Render Trajectory Projections and Graphs */}
-            {(twinInsights || twinProjections.length > 0) && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 space-y-6 shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left"
-              >
-                {/* SVG Line Graph */}
-                {twinProjections.length > 0 && (
-                  <div>
-                    <h3 className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 dark:text-neutral-500 mb-4 text-left font-bold">Compound Asset Projections (1, 3, 5 Years)</h3>
-                    
-                    <div className="w-full h-48 bg-neutral-50 dark:bg-neutral-950/10 rounded-2xl border border-neutral-150 dark:border-neutral-850 p-4 relative flex items-end justify-between overflow-hidden gap-1.5">
-                      {/* Scenario graph bars overlay */}
-                      {twinProjections.map((proj, idx) => {
-                        const maxValue = Math.max(...twinProjections.map(p => Math.max(p.conservative, p.realistic, p.aggressive)));
-                        const consHeight = (proj.conservative / maxValue) * 100;
-                        const realHeight = (proj.realistic / maxValue) * 100;
-                        const aggHeight = (proj.aggressive / maxValue) * 100;
-
-                        return (
-                          <div key={idx} className="flex-1 flex flex-col justify-end items-center h-full relative z-10">
-                            {/* Graphic bars side-by-side inside year column */}
-                            <div className="w-full flex items-end justify-center h-32 gap-1.5">
-                              {/* Conservative bar */}
-                              <div 
-                                style={{ height: `${consHeight}%` }} 
-                                className="w-3 rounded-t-sm bg-neutral-300 dark:bg-neutral-700 hover:bg-neutral-400 dark:hover:bg-neutral-600 transition-all pointer-events-auto" 
-                                title={`Year ${proj.year} Cons: $${proj.conservative.toLocaleString()}`}
-                              />
-                              {/* Realistic bar */}
-                              <div 
-                                style={{ height: `${realHeight}%` }} 
-                                className="w-3 rounded-t-sm bg-neutral-400 dark:bg-neutral-500 hover:bg-neutral-500 dark:hover:bg-neutral-400 transition-all pointer-events-auto" 
-                                title={`Year ${proj.year} Real: $${proj.realistic.toLocaleString()}`}
-                              />
-                              {/* Aggressive bar */}
-                              <div 
-                                style={{ height: `${aggHeight}%` }} 
-                                className="w-3 rounded-t-sm bg-emerald-500 hover:bg-emerald-600 transition-all pointer-events-auto" 
-                                title={`Year ${proj.year} Agg: $${proj.aggressive.toLocaleString()}`}
-                              />
-                            </div>
-                            <span className="text-[10px] font-mono text-neutral-550 mt-2 font-bold">Year {proj.year}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Projections chart metrics checklist */}
-                    <div className="flex justify-center flex-wrap gap-4 mt-4 text-[10px] font-mono text-neutral-400 dark:text-neutral-500">
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-2.5 h-2.5 rounded-sm bg-neutral-300 dark:bg-neutral-700" />
-                        <span>Conservative</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-2.5 h-2.5 rounded-sm bg-neutral-400 dark:bg-neutral-500" />
-                        <span>Realistic</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
-                        <span>Aggressive Scaling</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Textual insights */}
-                {twinInsights && (
-                  <div>
-                    <h3 className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 dark:text-neutral-505 mb-3 text-left font-bold">Behavioral Twin Forecast Review</h3>
-                    <div className="p-5 bg-neutral-50 dark:bg-neutral-950/10 rounded-2xl border border-neutral-150 dark:border-neutral-850 max-h-[300px] overflow-y-auto custom-scrollbar">
-                      <SimpleMarkdown text={twinInsights} />
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </motion.div>
-        )}
-      </div>
-
-      {/* Consultations Records History list sidebar */}
-      <div>
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-5 md:p-6 sticky top-6 shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left">
-          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-3.5 mb-4">
-            <span className="font-semibold text-xs font-sans tracking-widest uppercase text-neutral-400 dark:text-neutral-505">Consultation Archives</span>
-            <ListRestart size={13} className="text-neutral-400 dark:text-neutral-500" />
-          </div>
-
-          {loadingHistory ? (
-            <div className="py-10 flex flex-col items-center justify-center space-y-2">
-              <RefreshCw className="animate-spin text-neutral-400" size={16} />
-              <span className="text-[10px] text-neutral-400 font-mono">LOADING CONSULTATIONS...</span>
-            </div>
-          ) : decisionLogs.length === 0 ? (
-            <div className="py-10 text-center text-[10px] text-neutral-400 dark:text-neutral-505 font-mono">
-              NO RECENT INTERACTION LOGS REGISTERED.
-            </div>
-          ) : (
-            <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1 custom-scrollbar text-xs">
-              {decisionLogs.map((log) => (
-                <div 
-                  key={log.id} 
-                  onClick={() => {
-                    if (log.type === "cfo_briefing") {
-                      setActiveTab("cfo");
-                      setCfoBriefing(log.answer);
-                    } else if (log.type === "decision") {
-                      setActiveTab("decision");
-                      setDecisionAnswer(log.answer);
-                    } else if (log.type === "what_if") {
-                      setActiveTab("twin");
-                      setTwinInsights(log.answer.split("=== JSON")[0]);
-                      try {
-                        const jsonPart = log.answer.split("=== JSON GRAPH DATAFEED ===\n")[1];
-                        if (jsonPart) setTwinProjections(JSON.parse(jsonPart));
-                      } catch (e) {}
-                    }
-                  }}
-                  className="bg-neutral-50 hover:bg-neutral-100/75 dark:bg-neutral-950/10 dark:hover:bg-neutral-950/30 border border-neutral-200/80 dark:border-neutral-850 p-3.5 rounded-2xl transition-all cursor-pointer block text-left"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className={`text-[8px] font-sans font-bold uppercase py-0.5 px-1.5 rounded-md ${
-                      log.type === "cfo_briefing" 
-                        ? "bg-purple-50 dark:bg-purple-950/15 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-950/30" 
-                        : log.type === "decision" 
-                          ? "bg-sky-50 dark:bg-sky-950/15 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-950/30" 
-                          : "bg-emerald-50 dark:bg-emerald-950/15 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-950/30"
-                    }`}>
-                      {log.type.replace("_", " ")}
-                    </span>
-                    <span className="text-[9px] font-mono text-neutral-400 dark:text-neutral-505">{new Date(log.timestamp).toLocaleDateString()}</span>
-                  </div>
-
-                  <p className="text-[11px] font-bold text-neutral-800 dark:text-neutral-200 line-clamp-2 leading-snug">
-                    "{log.question}"
+          {/* TAB 2: DECISION MATRIX */}
+          {activeTab === "decision" && (
+            <div className="space-y-5">
+              <div className="os-card-white p-6 space-y-5">
+                <div>
+                  <h2 className="text-[17px] font-semibold text-ink">
+                    Consult Financial Decision
+                  </h2>
+                  <p className="text-xs text-ink-secondary mt-0.5">
+                    Evaluate opportunity cost and runway impact before committing capital.
                   </p>
                 </div>
-              ))}
+
+                <form onSubmit={submitDecisionEvaluation} className="space-y-4 text-sm">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-ink-secondary">
+                      Decision Category
+                    </label>
+                    <select
+                      value={questionType}
+                      onChange={(e) => setQuestionType(e.target.value)}
+                      className="os-input w-full py-2.5 px-3.5 text-sm font-medium cursor-pointer"
+                    >
+                      <option value="investment_expansion">
+                        Investments (Crypto, stocks, property allocation)
+                      </option>
+                      <option value="expense_audit">
+                        Liability Outlay (Subscriptions, tools, hardware)
+                      </option>
+                      <option value="business_scaling">
+                        Business Scaling (Hiring, outsourcing, marketing)
+                      </option>
+                      <option value="luxury_lifestyle_spend">
+                        Lifestyle Spending (Vehicles, travel, upgrades)
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-ink-secondary">
+                      Question or Scenario
+                    </label>
+                    <textarea
+                      required
+                      value={decisionQuestion}
+                      onChange={(e) => setDecisionQuestion(e.target.value)}
+                      placeholder="e.g., Should I upgrade my workstation for $3,500 or keep the cash in liquid reserves?"
+                      rows={3}
+                      className="os-input w-full py-3 px-3.5 text-sm resize-y"
+                    />
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={decisionLoading}
+                      className="os-btn-primary px-5 py-2.5 text-sm font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                    >
+                      {decisionLoading ? (
+                        <>
+                          <RefreshCw size={14} className="animate-spin" />
+                          <span>Evaluating...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Audit Opportunity Cost</span>
+                          <ChevronRight size={15} />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              {decisionAnswer && (
+                <div className="os-card-white p-6 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Cpu size={16} className="text-ink" />
+                    <h3 className="text-[15px] font-semibold text-ink">
+                      Decision Recommendation
+                    </h3>
+                  </div>
+                  <div className="bg-input p-5 rounded-2xl max-h-[420px] overflow-y-auto custom-scrollbar">
+                    <SimpleMarkdown text={decisionAnswer} />
+                  </div>
+                </div>
+              )}
             </div>
           )}
+
+          {/* TAB 3: DIGITAL TWIN */}
+          {activeTab === "twin" && (
+            <div className="space-y-5">
+              <div className="os-card-white p-6 space-y-5">
+                <div>
+                  <h2 className="text-[17px] font-semibold text-ink">
+                    Digital Twin Scenario Architect
+                  </h2>
+                  <p className="text-xs text-ink-secondary mt-0.5">
+                    Simulate 1, 3, and 5-year compounding outcomes from today's baseline.
+                  </p>
+                </div>
+
+                <div className="space-y-4 text-sm">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-ink-secondary">
+                      What-If Multiplier Scenario
+                    </label>
+                    <select
+                      value={scalingFactor}
+                      onChange={(e) => setScalingFactor(e.target.value)}
+                      className="os-input w-full py-2.5 px-3.5 text-sm font-medium cursor-pointer"
+                    >
+                      <option value="mrr_double">
+                        Business doubles monthly recurring revenue next year
+                      </option>
+                      <option value="mrr_flat_expenses_halved">
+                        Revenues remain flat while operating expenses are halved
+                      </option>
+                      <option value="study_gym_streak">
+                        Study streaks and workouts stay at 95% consistency
+                      </option>
+                      <option value="aggressive_crypto_scaleup">
+                        Investment allocation achieves 3x capital amplification
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={triggerDigitalTwinSimulation}
+                      disabled={twinLoading}
+                      className="os-btn-primary px-5 py-2.5 text-sm font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                    >
+                      {twinLoading ? (
+                        <>
+                          <RefreshCw size={14} className="animate-spin" />
+                          <span>Running Projections...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Scale Growth Trajectories</span>
+                          <ChevronRight size={15} />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {(twinInsights || twinProjections.length > 0) && (
+                <div className="os-card-white p-6 space-y-6">
+                  {twinProjections.length > 0 && (
+                    <div className="space-y-4">
+                      <h3 className="text-[15px] font-semibold text-ink">
+                        Compound Asset Projections (1, 3, 5 Years)
+                      </h3>
+
+                      {/* Signature rounded capsule bar tracks */}
+                      <div className="os-card-sage p-5 flex items-end justify-around gap-4 h-52">
+                        {twinProjections.map((proj, idx) => {
+                          const consHeight = Math.max(
+                            6,
+                            ((proj.conservative || 0) / maxTwinValue) * 100
+                          );
+                          const realHeight = Math.max(
+                            6,
+                            ((proj.realistic || 0) / maxTwinValue) * 100
+                          );
+                          const aggHeight = Math.max(
+                            6,
+                            ((proj.aggressive || 0) / maxTwinValue) * 100
+                          );
+
+                          return (
+                            <div
+                              key={idx}
+                              className="flex-1 flex flex-col items-center gap-2 h-full"
+                            >
+                              <div className="w-full flex items-end justify-center gap-2 flex-1">
+                                <div
+                                  className="w-3.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
+                                  title={`Year ${proj.year} Conservative: $${(
+                                    proj.conservative || 0
+                                  ).toLocaleString()}`}
+                                >
+                                  <div
+                                    className="w-full bg-ink-muted rounded-full transition-all duration-500"
+                                    style={{ height: `${consHeight}%` }}
+                                  />
+                                </div>
+                                <div
+                                  className="w-3.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
+                                  title={`Year ${proj.year} Realistic: $${(
+                                    proj.realistic || 0
+                                  ).toLocaleString()}`}
+                                >
+                                  <div
+                                    className="w-full bg-ink-secondary rounded-full transition-all duration-500"
+                                    style={{ height: `${realHeight}%` }}
+                                  />
+                                </div>
+                                <div
+                                  className="w-3.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
+                                  title={`Year ${proj.year} Aggressive: $${(
+                                    proj.aggressive || 0
+                                  ).toLocaleString()}`}
+                                >
+                                  <div
+                                    className="w-full bg-ink rounded-full transition-all duration-500"
+                                    style={{ height: `${aggHeight}%` }}
+                                  />
+                                </div>
+                              </div>
+                              <span className="text-xs font-medium text-ink-secondary tabular-nums">
+                                Year {proj.year}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex justify-center flex-wrap gap-5 text-xs text-ink-secondary">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-ink-muted" />
+                          Conservative
+                        </span>
+                        <span className="inline-flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-ink-secondary" />
+                          Realistic
+                        </span>
+                        <span className="inline-flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-ink" />
+                          Aggressive
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {twinInsights && (
+                    <div className="space-y-3">
+                      <h3 className="text-[15px] font-semibold text-ink">
+                        Behavioral Forecast Review
+                      </h3>
+                      <div className="bg-input p-5 rounded-2xl max-h-[320px] overflow-y-auto custom-scrollbar">
+                        <SimpleMarkdown text={twinInsights} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Consultation Archives */}
+        <div>
+          <div className="os-card-white p-5 sm:p-6 lg:sticky lg:top-6">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[15px] font-semibold text-ink">Archives</h2>
+                <span className="text-xs font-semibold bg-ink text-card px-2 py-0.5 rounded-full tabular-nums">
+                  {decisionLogs.length}
+                </span>
+              </div>
+              <ListRestart size={16} className="text-ink-muted" />
+            </div>
+
+            {decisionLogs.length === 0 ? (
+              <p className="py-10 text-center text-xs text-ink-muted">
+                No consultations saved yet.
+              </p>
+            ) : (
+              <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
+                {decisionLogs.map((log) => (
+                  <button
+                    key={log.id}
+                    type="button"
+                    onClick={() => {
+                      if (log.type === "cfo_briefing") {
+                        setActiveTab("cfo");
+                        setCfoBriefing(log.answer);
+                      } else if (log.type === "decision") {
+                        setActiveTab("decision");
+                        setDecisionAnswer(log.answer);
+                      } else if (log.type === "what_if") {
+                        setActiveTab("twin");
+                        setTwinInsights(log.answer.split("=== JSON")[0]);
+                        try {
+                          const jsonPart = log.answer.split("=== JSON GRAPH DATAFEED ===\n")[1];
+                          if (jsonPart) setTwinProjections(JSON.parse(jsonPart));
+                        } catch {
+                          // ignore malformed JSON
+                        }
+                      }
+                    }}
+                    className="os-row-sage w-full p-3.5 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="text-[11px] font-semibold bg-card text-ink px-2 py-0.5 rounded-full capitalize">
+                        {log.type.replace("_", " ")}
+                      </span>
+                      <span className="text-[11px] text-ink-muted tabular-nums">
+                        {new Date(log.timestamp).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="text-xs font-medium text-ink line-clamp-2 leading-snug">
+                      {log.question}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

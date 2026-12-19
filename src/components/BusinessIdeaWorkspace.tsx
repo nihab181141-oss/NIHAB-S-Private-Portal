@@ -1,74 +1,80 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import React, { useState, useEffect } from "react";
-import { db, handleFirestoreError, OperationType } from "../firebase";
-import { doc, onSnapshot, setDoc, deleteDoc } from "firebase/firestore";
 import { BusinessIdea } from "../types";
-import { ArrowLeft, Save, Trash2, Edit3, Cpu, Layout, DollarSign, Target, CheckSquare, Sparkles, Box, TrendingUp, Check } from "lucide-react";
+import {
+  subscribeCollection,
+  patchCollectionItem,
+  deleteCollectionItem,
+} from "../services/localStore";
+import {
+  ArrowLeft,
+  Save,
+  Trash2,
+  Edit3,
+  Cpu,
+  Layout,
+  DollarSign,
+  Target,
+  CheckSquare,
+  Sparkles,
+  Box,
+  TrendingUp,
+} from "lucide-react";
 import Markdown from "react-markdown";
 
-export default function BusinessIdeaWorkspace({ 
-  userId, 
-  ideaId, 
-  onBack 
-}: { 
-  userId: string, 
-  ideaId: string, 
-  onBack: () => void 
-}) {
+interface WorkspaceProps {
+  ideaId: string;
+  onBack: () => void;
+}
+
+export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps) {
   const [idea, setIdea] = useState<BusinessIdea | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
-  
-  // Edit State
   const [editData, setEditData] = useState<Partial<BusinessIdea>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
-  
+  const [notesPreviewMode, setNotesPreviewMode] = useState(true);
+
   useEffect(() => {
-    const docRef = doc(db, "users", userId, "businessIdeas", ideaId);
-    const unsub = onSnapshot(docRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const data = { id: docSnap.id, ...docSnap.data() } as BusinessIdea;
-        setIdea(data);
-        setEditData(data);
-      } else {
-        setIdea(null);
+    const unsub = subscribeCollection("businessIdeas", (items) => {
+      const found = items.find((item) => item.id === ideaId) || null;
+      setIdea(found);
+      if (found) {
+        setEditData((prev) => (prev.id === found.id ? { ...found, ...prev } : found));
       }
       setLoading(false);
-    }, (err) => handleFirestoreError(err, OperationType.READ, "businessIdeas"));
+    });
     return () => unsub();
-  }, [userId, ideaId]);
+  }, [ideaId]);
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!idea) return;
     setIsSaving(true);
-    try {
-      const docRef = doc(db, "users", userId, "businessIdeas", ideaId);
-      await setDoc(docRef, {
-        ...editData,
-        updatedAt: new Date().toISOString()
-      }, { merge: true });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, "businessIdeas");
-    } finally {
+    patchCollectionItem("businessIdeas", ideaId, {
+      ...editData,
+      updatedAt: new Date().toISOString(),
+    });
+    setTimeout(() => {
       setIsSaving(false);
-    }
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2000);
+    }, 150);
   };
 
-  const handleDelete = async () => {
-    if (!confirm("Are you sure you want to delete this business idea?")) return;
-    try {
-      await deleteDoc(doc(db, "users", userId, "businessIdeas", ideaId));
-      onBack();
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, "businessIdeas");
-    }
+  const handleDelete = () => {
+    if (!window.confirm("Delete this business idea permanently?")) return;
+    deleteCollectionItem("businessIdeas", ideaId);
+    onBack();
   };
-
-  if (loading) return <div className="p-10 text-amber-500 font-medium animate-pulse">Loading Workspace...</div>;
-  if (!idea) return <div className="p-10 text-red-500">Project not found. <button onClick={onBack} className="underline font-bold">Go back</button></div>;
 
   const handleFieldChange = (field: keyof BusinessIdea, value: any) => {
-    setEditData(prev => ({ ...prev, [field]: value }));
+    setEditData((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleGenerateAIPlan = async () => {
@@ -77,18 +83,15 @@ export default function BusinessIdeaWorkspace({
       const res = await fetch("/api/ai/business-planner", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ideaData: editData })
+        body: JSON.stringify({ ideaData: editData }),
       });
       const data = await res.json();
       if (data.analysis) {
         handleFieldChange("aiSummary", data.analysis);
-        
-        // Auto save
-        const docRef = doc(db, "users", userId, "businessIdeas", ideaId);
-        await setDoc(docRef, {
+        patchCollectionItem("businessIdeas", ideaId, {
           aiSummary: data.analysis,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
+          updatedAt: new Date().toISOString(),
+        });
       }
     } catch (err) {
       console.error("AI Gen Failed:", err);
@@ -97,301 +100,450 @@ export default function BusinessIdeaWorkspace({
     }
   };
 
-  const [notesPreviewMode, setNotesPreviewMode] = useState(true);
+  if (loading) {
+    return (
+      <div className="os-card-white p-10 text-center text-sm text-ink-secondary">
+        Loading workspace...
+      </div>
+    );
+  }
 
-  const InputField = ({ label, value, onChange, placeholder = "", multiline = false }: any) => (
+  if (!idea) {
+    return (
+      <div className="os-card-white p-10 text-center space-y-3">
+        <p className="text-sm text-negative font-medium">Project not found.</p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="os-btn-primary px-4 py-2 text-sm font-semibold cursor-pointer"
+        >
+          Back to Lab
+        </button>
+      </div>
+    );
+  }
+
+  const InputField = ({
+    label,
+    value,
+    onChange,
+    placeholder = "",
+    multiline = false,
+  }: {
+    label: string;
+    value?: string;
+    onChange: (val: string) => void;
+    placeholder?: string;
+    multiline?: boolean;
+  }) => (
     <div className="space-y-1.5">
-      <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">{label}</label>
+      <label className="text-xs font-medium text-ink-secondary block">{label}</label>
       {multiline ? (
-        <textarea 
+        <textarea
           rows={3}
-          value={value || ""} 
-          onChange={e => onChange(e.target.value)}
+          value={value || ""}
+          onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 resize-y"
+          className="os-input w-full p-3.5 text-sm resize-y"
         />
       ) : (
-        <input 
-          type="text" 
-          value={value || ""} 
-          onChange={e => onChange(e.target.value)}
+        <input
+          type="text"
+          value={value || ""}
+          onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium"
+          className="os-input w-full p-3.5 text-sm font-medium"
         />
       )}
     </div>
   );
 
-  const renderOverviewTab = () => (
-    <div className="space-y-8 animate-in fade-in">
-      <div className="bg-white p-6 md:p-8 rounded-3xl border-2 border-amber-100 shadow-sm space-y-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-amber-50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-        <h3 className="text-xl font-black text-amber-950 flex items-center gap-2 relative z-10">
-          <Target className="text-amber-500" /> Core Identity
-        </h3>
-        <div className="grid grid-cols-1 gap-6 relative z-10">
-          <InputField label="Project Name" value={editData.name} onChange={(v: string) => handleFieldChange("name", v)} />
-          <InputField label="Elevator Pitch (Description)" value={editData.description} onChange={(v: string) => handleFieldChange("description", v)} multiline />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <InputField label="Mission" value={editData.mission} onChange={(v: string) => handleFieldChange("mission", v)} multiline />
-            <InputField label="Vision" value={editData.vision} onChange={(v: string) => handleFieldChange("vision", v)} multiline />
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white p-6 md:p-8 rounded-3xl border-2 border-amber-100 shadow-sm space-y-6">
-        <h3 className="text-xl font-black text-amber-950 flex items-center gap-2">
-          <Layout className="text-amber-500" /> Market & Product
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <InputField label="Industry" value={editData.industry} onChange={(v: string) => handleFieldChange("industry", v)} />
-          <InputField label="Target Market" value={editData.targetMarket} onChange={(v: string) => handleFieldChange("targetMarket", v)} />
-          <InputField label="Product / Service" value={editData.product} onChange={(v: string) => handleFieldChange("product", v)} />
-          <InputField label="Revenue Model" value={editData.revenueModel} onChange={(v: string) => handleFieldChange("revenueModel", v)} placeholder="e.g. SaaS, Subscription, One-time" />
-          <InputField label="Competitive Advantages" value={editData.competitiveAdvantages} onChange={(v: string) => handleFieldChange("competitiveAdvantages", v)} multiline />
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderBudgetTab = () => (
-    <div className="space-y-8 animate-in fade-in">
-      <div className="bg-white p-6 md:p-8 rounded-3xl border-2 border-amber-100 shadow-sm space-y-6 relative overflow-hidden">
-         <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-        <h3 className="text-xl font-black text-amber-950 flex items-center gap-2 relative z-10">
-          <DollarSign className="text-emerald-500" /> Financial Planning
-        </h3>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">Startup Cost ($)</label>
-            <input 
-              type="number" value={editData.startupCost || ""} 
-              onChange={e => handleFieldChange("startupCost", parseFloat(e.target.value))}
-              className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium tabular-nums"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">Monthly Expenses ($)</label>
-            <input 
-              type="number" value={editData.monthlyExpenses || ""} 
-              onChange={e => handleFieldChange("monthlyExpenses", parseFloat(e.target.value))}
-              className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium tabular-nums"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">Revenue Forecast (Monthly $)</label>
-            <input 
-              type="number" value={editData.revenueForecast || ""} 
-              onChange={e => handleFieldChange("revenueForecast", parseFloat(e.target.value))}
-              className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium tabular-nums"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-amber-700/70 uppercase tracking-widest ml-1">Funding Required ($)</label>
-            <input 
-              type="number" value={editData.funding || ""} 
-              onChange={e => handleFieldChange("funding", parseFloat(e.target.value))}
-              className="w-full p-4 rounded-2xl border-2 border-amber-100 bg-white focus:bg-amber-50/30 focus:border-amber-300 outline-none transition-all text-amber-950 font-medium tabular-nums"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-emerald-50 border-2 border-emerald-100 p-6 rounded-3xl flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Projected Monthly Profit</p>
-            <p className="text-3xl font-black text-emerald-900 mt-1">
-              ${((editData.revenueForecast || 0) - (editData.monthlyExpenses || 0)).toLocaleString()}
-            </p>
-          </div>
-          <TrendingUp className="text-emerald-300 w-12 h-12" />
-        </div>
-      </div>
-    </div>
-  );
+  const projectedProfit = (editData.revenueForecast || 0) - (editData.monthlyExpenses || 0);
 
   return (
-    <div className="bg-amber-50/50 min-h-screen text-amber-950 rounded-3xl border-2 border-amber-100 shadow-sm overflow-hidden flex flex-col relative">
-      
-      {/* Header */}
-      <header className="px-4 py-4 md:px-8 md:py-6 border-b-2 border-amber-100 bg-white flex flex-col md:flex-row md:items-center justify-between gap-4 sticky top-0 z-20 shadow-sm">
-        <div className="flex items-center gap-4">
-          <button onClick={onBack} className="w-12 h-12 flex items-center justify-center bg-amber-50 hover:bg-amber-100 text-amber-600 rounded-2xl transition-colors border-2 border-transparent hover:border-amber-200">
-            <ArrowLeft size={24} />
+    <div className="space-y-5 max-w-6xl mx-auto pb-8 text-left">
+      {/* Header Bar */}
+      <div className="os-card-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            className="w-10 h-10 rounded-full bg-sage-soft hover:bg-sage text-ink flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            title="Back to Ideas Lab"
+          >
+            <ArrowLeft size={18} />
           </button>
-          <div>
-            <h2 className="text-2xl font-black tracking-tight">{editData.name || "Untitled Project"}</h2>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="px-2 py-1 bg-amber-100 rounded-lg text-[9px] font-black uppercase tracking-wider text-amber-700">
-                Workspace
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-semibold text-ink truncate">
+              {editData.name || "Untitled Project"}
+            </h1>
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className="text-[11px] font-medium text-ink-muted capitalize">
+                {editData.status || "idea"} stage
               </span>
-              <span className={`px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider ${isSaving ? 'bg-sky-100 text-sky-700' : 'text-transparent'}`}>
-                {isSaving ? "Saving..." : "Saved"}
-              </span>
+              {savedNotice && (
+                <span className="text-[11px] font-semibold text-positive">· Saved</span>
+              )}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <button onClick={handleDelete} className="w-12 h-12 flex items-center justify-center text-red-400 hover:bg-red-50 hover:text-red-500 rounded-2xl transition-colors border-2 border-transparent" title="Delete Project">
-            <Trash2 size={20} />
-          </button>
-          <button 
-            onClick={handleSave} 
-            disabled={isSaving}
-            className="flex items-center gap-2 px-6 py-3 bg-amber-600 text-white rounded-2xl font-bold hover:bg-amber-500 transition-colors shadow-sm disabled:opacity-50"
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleDelete}
+            className="w-10 h-10 rounded-full flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-bg transition-colors cursor-pointer"
+            title="Delete project"
           >
-            <Save size={20} />
-            {isSaving ? "Saving..." : "Save Project"}
+            <Trash2 size={18} />
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving}
+            className="os-btn-primary px-5 py-2.5 text-sm font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            <Save size={16} />
+            <span>{isSaving ? "Saving..." : "Save"}</span>
           </button>
         </div>
-      </header>
+      </div>
 
-      <div className="flex flex-1 overflow-hidden flex-col md:flex-row relative z-10">
-        
-        {/* Sidebar Nav */}
-        <aside className="w-full md:w-72 border-b-2 md:border-b-0 md:border-r-2 border-amber-100 bg-white/50 p-4 md:p-6 flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto shrink-0">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
+        {/* Sidebar Tabs */}
+        <aside className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-1">
           {[
             { id: "overview", label: "Overview", icon: Box },
-            { id: "board", label: "Notes & Transcripts", icon: Edit3 },
-            { id: "finance", label: "Budget Planning", icon: DollarSign },
-            { id: "tasks", label: "Tasks & Future", icon: CheckSquare },
+            { id: "board", label: "Notes", icon: Edit3 },
+            { id: "finance", label: "Budget", icon: DollarSign },
+            { id: "tasks", label: "Tasks", icon: CheckSquare },
             { id: "ai", label: "AI Analysis", icon: Sparkles },
-          ].map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl font-bold transition-all whitespace-nowrap border-2 ${
-                activeTab === tab.id 
-                  ? "bg-white border-amber-200 text-amber-900 shadow-sm" 
-                  : "border-transparent text-amber-700/60 hover:bg-white hover:text-amber-900 hover:border-amber-100"
-              }`}
-            >
-              <tab.icon size={20} className={activeTab === tab.id ? "text-amber-500" : ""} />
-              {tab.label}
-            </button>
-          ))}
+          ].map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  active
+                    ? "bg-ink text-card"
+                    : "bg-sage-soft text-ink-secondary hover:bg-sage hover:text-ink"
+                }`}
+              >
+                <tab.icon size={16} />
+                {tab.label}
+              </button>
+            );
+          })}
         </aside>
 
-        {/* Content Area */}
-        <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-          <div className="max-w-4xl mx-auto pb-20">
-            {activeTab === "overview" && renderOverviewTab()}
-            {activeTab === "finance" && renderBudgetTab()}
-            
-            {activeTab === "board" && (
-              <div className="space-y-6 animate-in fade-in">
-                <div className="bg-white border-2 border-amber-100 p-6 md:p-8 rounded-3xl shadow-sm">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                    <div>
-                      <h3 className="font-black text-xl text-amber-950 flex items-center gap-2">
-                        <Edit3 className="text-amber-500" /> Brainstorming Board
-                      </h3>
-                      <p className="text-sm font-medium text-amber-700 mt-1">Transcripts and free-form thoughts.</p>
-                    </div>
-                    <div className="flex items-center gap-2 bg-amber-50 p-1 rounded-xl border-2 border-amber-100">
-                      <button 
-                        onClick={() => setNotesPreviewMode(false)}
-                        className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors ${!notesPreviewMode ? "bg-white text-amber-900 shadow-sm" : "text-amber-600 hover:text-amber-800"}`}
-                      >
-                        Edit Raw
-                      </button>
-                      <button 
-                        onClick={() => setNotesPreviewMode(true)}
-                        className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors ${notesPreviewMode ? "bg-white text-amber-900 shadow-sm" : "text-amber-600 hover:text-amber-800"}`}
-                      >
-                        Preview
-                      </button>
-                    </div>
-                  </div>
-                  
-                  {notesPreviewMode ? (
-                    <div className="prose prose-amber max-w-none bg-amber-50/50 p-6 md:p-8 rounded-2xl border-2 border-amber-100 min-h-[400px]">
-                      {editData.notes ? (
-                        <Markdown>{editData.notes}</Markdown>
-                      ) : (
-                        <p className="text-amber-400 font-medium italic">No notes or transcripts added yet.</p>
-                      )}
-                    </div>
-                  ) : (
-                    <textarea 
-                      rows={20}
-                      value={editData.notes || ""} 
-                      onChange={e => handleFieldChange("notes", e.target.value)}
-                      className="w-full p-6 rounded-2xl border-2 border-amber-200 bg-white focus:bg-amber-50/30 focus:border-amber-400 outline-none transition-all resize-y font-mono text-sm text-amber-950"
-                      placeholder="Type your notes, paste links, dump ideas here. Supports Markdown."
+        {/* Workspace Content */}
+        <div className="lg:col-span-3 space-y-5">
+          {activeTab === "overview" && (
+            <>
+              <div className="os-card-white p-6 space-y-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-[17px] font-semibold text-ink flex items-center gap-2">
+                    <Target size={18} />
+                    Core Identity
+                  </h2>
+                  <select
+                    value={editData.status || "idea"}
+                    onChange={(e) => handleFieldChange("status", e.target.value)}
+                    className="os-input py-1.5 px-3 text-xs font-semibold capitalize cursor-pointer"
+                  >
+                    {["idea", "researching", "building", "testing", "launching", "active"].map(
+                      (s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4">
+                  <InputField
+                    label="Project Name"
+                    value={editData.name}
+                    onChange={(v) => handleFieldChange("name", v)}
+                  />
+                  <InputField
+                    label="Elevator Pitch"
+                    value={editData.description}
+                    onChange={(v) => handleFieldChange("description", v)}
+                    multiline
+                  />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <InputField
+                      label="Mission"
+                      value={editData.mission}
+                      onChange={(v) => handleFieldChange("mission", v)}
+                      multiline
                     />
+                    <InputField
+                      label="Vision"
+                      value={editData.vision}
+                      onChange={(v) => handleFieldChange("vision", v)}
+                      multiline
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="os-card-white p-6 space-y-5">
+                <h2 className="text-[17px] font-semibold text-ink flex items-center gap-2">
+                  <Layout size={18} />
+                  Market & Product
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <InputField
+                    label="Industry"
+                    value={editData.industry}
+                    onChange={(v) => handleFieldChange("industry", v)}
+                  />
+                  <InputField
+                    label="Target Market"
+                    value={editData.targetMarket}
+                    onChange={(v) => handleFieldChange("targetMarket", v)}
+                  />
+                  <InputField
+                    label="Product / Service"
+                    value={editData.product}
+                    onChange={(v) => handleFieldChange("product", v)}
+                  />
+                  <InputField
+                    label="Revenue Model"
+                    value={editData.revenueModel}
+                    onChange={(v) => handleFieldChange("revenueModel", v)}
+                    placeholder="e.g. SaaS, Subscription"
+                  />
+                  <div className="md:col-span-2">
+                    <InputField
+                      label="Competitive Advantages"
+                      value={editData.competitiveAdvantages}
+                      onChange={(v) => handleFieldChange("competitiveAdvantages", v)}
+                      multiline
+                    />
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeTab === "finance" && (
+            <div className="space-y-5">
+              <div className="os-card-sage p-6 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-ink-secondary">
+                    Projected Monthly Profit
+                  </p>
+                  <p
+                    className={`text-3xl font-semibold mt-1 tabular-nums ${
+                      projectedProfit >= 0 ? "text-ink" : "text-negative"
+                    }`}
+                  >
+                    ${projectedProfit.toLocaleString()}
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-card flex items-center justify-center text-ink">
+                  <TrendingUp size={22} />
+                </div>
+              </div>
+
+              <div className="os-card-white p-6 space-y-5">
+                <h2 className="text-[17px] font-semibold text-ink flex items-center gap-2">
+                  <DollarSign size={18} />
+                  Financial Planning
+                </h2>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-ink-secondary block">
+                      Startup Cost ($)
+                    </label>
+                    <input
+                      type="number"
+                      value={editData.startupCost ?? ""}
+                      onChange={(e) =>
+                        handleFieldChange(
+                          "startupCost",
+                          e.target.value ? parseFloat(e.target.value) : 0
+                        )
+                      }
+                      className="os-input w-full p-3.5 text-sm font-medium tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-ink-secondary block">
+                      Monthly Expenses ($)
+                    </label>
+                    <input
+                      type="number"
+                      value={editData.monthlyExpenses ?? ""}
+                      onChange={(e) =>
+                        handleFieldChange(
+                          "monthlyExpenses",
+                          e.target.value ? parseFloat(e.target.value) : 0
+                        )
+                      }
+                      className="os-input w-full p-3.5 text-sm font-medium tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-ink-secondary block">
+                      Revenue Forecast (Monthly $)
+                    </label>
+                    <input
+                      type="number"
+                      value={editData.revenueForecast ?? ""}
+                      onChange={(e) =>
+                        handleFieldChange(
+                          "revenueForecast",
+                          e.target.value ? parseFloat(e.target.value) : 0
+                        )
+                      }
+                      className="os-input w-full p-3.5 text-sm font-medium tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-ink-secondary block">
+                      Funding Required ($)
+                    </label>
+                    <input
+                      type="number"
+                      value={editData.funding ?? ""}
+                      onChange={(e) =>
+                        handleFieldChange(
+                          "funding",
+                          e.target.value ? parseFloat(e.target.value) : 0
+                        )
+                      }
+                      className="os-input w-full p-3.5 text-sm font-medium tabular-nums"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "board" && (
+            <div className="os-card-white p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-[17px] font-semibold text-ink">Notes & Transcripts</h2>
+                  <p className="text-xs text-ink-secondary mt-0.5">
+                    Supports Markdown formatting.
+                  </p>
+                </div>
+                <div className="inline-flex bg-input p-1 rounded-2xl self-start">
+                  <button
+                    type="button"
+                    onClick={() => setNotesPreviewMode(false)}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
+                      !notesPreviewMode ? "bg-ink text-card" : "text-ink-secondary hover:text-ink"
+                    }`}
+                  >
+                    Edit Raw
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotesPreviewMode(true)}
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
+                      notesPreviewMode ? "bg-ink text-card" : "text-ink-secondary hover:text-ink"
+                    }`}
+                  >
+                    Preview
+                  </button>
+                </div>
+              </div>
+
+              {notesPreviewMode ? (
+                <div className="bg-input p-5 sm:p-6 rounded-2xl min-h-[360px] os-markdown">
+                  {editData.notes ? (
+                    <Markdown>{editData.notes}</Markdown>
+                  ) : (
+                    <p className="text-ink-muted italic text-sm">
+                      No notes or transcripts added yet.
+                    </p>
                   )}
                 </div>
-              </div>
-            )}
+              ) : (
+                <textarea
+                  rows={18}
+                  value={editData.notes || ""}
+                  onChange={(e) => handleFieldChange("notes", e.target.value)}
+                  className="os-input w-full p-5 text-sm font-mono resize-y"
+                  placeholder="Write your notes, links, and rough ideas in Markdown..."
+                />
+              )}
+            </div>
+          )}
 
-            {activeTab === "tasks" && (
-              <div className="space-y-6 animate-in fade-in">
-                <div className="bg-white border-2 border-amber-100 p-8 rounded-3xl shadow-sm text-center">
-                  <div className="w-16 h-16 bg-amber-50 text-amber-300 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-amber-100">
-                    <CheckSquare size={32} />
+          {activeTab === "tasks" && (
+            <div className="os-card-white p-10 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-sage-soft text-ink flex items-center justify-center mx-auto">
+                <CheckSquare size={22} />
+              </div>
+              <h2 className="text-[17px] font-semibold text-ink">Execution Pipeline</h2>
+              <p className="text-sm text-ink-secondary max-w-md mx-auto">
+                Track project-specific milestones and future tasks right alongside your strategy notes.
+              </p>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-sage-soft text-ink-secondary px-3.5 py-1.5 rounded-full">
+                <Sparkles size={13} />
+                Coming soon in next update
+              </span>
+            </div>
+          )}
+
+          {activeTab === "ai" && (
+            <div className="os-card-white p-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-sage-soft flex items-center justify-center text-ink">
+                    <Cpu size={18} />
                   </div>
-                  <h3 className="font-black text-xl text-amber-950 mb-2">Execution Pipeline</h3>
-                  <p className="text-sm font-medium text-amber-700 mb-6 max-w-md mx-auto">
-                    Task tracking specific to this project. Map out milestones, assigning duties, and charting future opportunities.
+                  <div>
+                    <h2 className="text-[17px] font-semibold text-ink">AI Strategy Analyst</h2>
+                    <p className="text-xs text-ink-secondary">
+                      Synthesize workspace data into an actionable plan.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleGenerateAIPlan}
+                  disabled={isGeneratingAI}
+                  className="os-btn-primary px-5 py-2.5 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shrink-0"
+                >
+                  <Sparkles size={15} />
+                  <span>
+                    {isGeneratingAI
+                      ? "Analyzing..."
+                      : editData.aiSummary
+                      ? "Regenerate"
+                      : "Analyze Project"}
+                  </span>
+                </button>
+              </div>
+
+              {editData.aiSummary ? (
+                <div className="bg-input p-5 sm:p-6 rounded-2xl os-markdown">
+                  <Markdown>{editData.aiSummary}</Markdown>
+                </div>
+              ) : (
+                <div className="os-card-sage-soft p-10 text-center space-y-2">
+                  <Cpu className="w-10 h-10 text-ink-muted mx-auto mb-2" />
+                  <p className="text-sm font-semibold text-ink">No analysis generated yet</p>
+                  <p className="text-xs text-ink-secondary max-w-md mx-auto">
+                    Click Analyze Project to synthesize your overview, budget, and notes into a structured strategy.
                   </p>
-                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-amber-100 text-amber-700 rounded-xl font-bold text-sm">
-                    <Sparkles size={16} /> Coming soon in next update
-                  </div>
                 </div>
-              </div>
-            )}
-            
-            {activeTab === "ai" && (
-              <div className="space-y-6 animate-in fade-in">
-                <div className="bg-white border-2 border-indigo-100 p-6 md:p-8 rounded-3xl shadow-sm relative overflow-hidden">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-                  
-                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-8 relative z-10">
-                    <div>
-                      <div className="flex items-center gap-3 mb-2">
-                        <div className="p-2 bg-indigo-100 text-indigo-600 rounded-xl border border-indigo-200">
-                          <Cpu size={24} />
-                        </div>
-                        <h3 className="font-black text-2xl text-indigo-950">AI Analyst</h3>
-                      </div>
-                      <p className="text-sm font-medium text-indigo-700/80">
-                        Synthesize your workspace data into actionable insights and structured plans.
-                      </p>
-                    </div>
-                    <button 
-                      onClick={handleGenerateAIPlan}
-                      disabled={isGeneratingAI}
-                      className="shrink-0 flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-500 transition-colors shadow-sm disabled:opacity-50 border-2 border-indigo-700"
-                    >
-                      <Sparkles size={20} />
-                      {isGeneratingAI ? "Analyzing..." : editData.aiSummary ? "Regenerate Analysis" : "Analyze Project"}
-                    </button>
-                  </div>
-                  
-                  <div className="relative z-10">
-                    {editData.aiSummary ? (
-                      <div className="prose prose-indigo max-w-none bg-indigo-50/50 p-6 md:p-8 rounded-2xl border-2 border-indigo-100">
-                        <Markdown>{editData.aiSummary}</Markdown>
-                      </div>
-                    ) : (
-                      <div className="bg-indigo-50/50 p-12 rounded-2xl border-2 border-dashed border-indigo-200 flex flex-col items-center text-center">
-                        <Cpu className="w-16 h-16 text-indigo-200 mb-4" />
-                        <p className="text-indigo-900 font-bold text-lg">No analysis generated yet.</p>
-                        <p className="text-indigo-600 font-medium text-sm mt-2 max-w-md">
-                          Click analyze to let AI read your notes, financial plans, and overview, then generate a comprehensive strategy.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </main>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,48 +1,81 @@
-import React, { useState, useEffect, useRef } from "react";
-import { db, handleFirestoreError, OperationType } from "../firebase";
-import { collection, onSnapshot, query, orderBy, setDoc, doc, deleteDoc } from "firebase/firestore";
-import { StudyTask } from "../types";
-import { BookOpen, Mic, MicOff, Plus, CheckCircle2, Circle, Trash2, Calendar, Target, Zap, BookMarked, GraduationCap, Play, Pause, RotateCcw, Timer, Check } from "lucide-react";
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
-export default function StudyCommandCenter({ userId }: { userId: string }) {
+import React, { useState, useEffect } from "react";
+import { StudyTask } from "../types";
+import {
+  subscribeCollection,
+  saveCollectionItem,
+  patchCollectionItem,
+  deleteCollectionItem,
+} from "../services/localStore";
+import {
+  Mic,
+  MicOff,
+  Plus,
+  Trash2,
+  Target,
+  Zap,
+  BookMarked,
+  RotateCcw,
+  Timer,
+  Check,
+  AlertCircle,
+  X,
+} from "lucide-react";
+
+export default function StudyCommandCenter() {
   const [tasks, setTasks] = useState<StudyTask[]>([]);
-  const [loading, setLoading] = useState(true);
-  
+  const [errorMsg, setErrorMsg] = useState("");
+
   // Voice State
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
-  const [recognitionInstance, setRecognitionInstance] = useState<any>(null);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [voiceSuccess, setVoiceSuccess] = useState(false);
+  const recognitionRef = React.useRef<any>(null);
+  const isListeningRef = React.useRef(false);
+  const finalTranscriptRef = React.useRef("");
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   const [newTaskTitle, setNewTaskTitle] = useState("");
 
   useEffect(() => {
-    const q = query(collection(db, "users", userId, "studyTasks"), orderBy("createdAt", "desc"));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const fetchedTasks: StudyTask[] = [];
-      snapshot.forEach(doc => fetchedTasks.push({ id: doc.id, ...doc.data() } as StudyTask));
-      setTasks(fetchedTasks);
-      setLoading(false);
-    }, (err) => handleFirestoreError(err, OperationType.LIST, "studyTasks"));
-    return () => unsub();
-  }, [userId]);
+    const unsub = subscribeCollection("studyTasks", (items) => {
+      setTasks(items);
+    });
+    return () => {
+      unsub();
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore cleanup errors
+        }
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
 
   // Voice Timer
   useEffect(() => {
-    let interval: any = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (isListening) {
       interval = setInterval(() => {
-        setRecordingSeconds(s => s + 1);
+        setRecordingSeconds((s) => s + 1);
       }, 1000);
     } else {
       setRecordingSeconds(0);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [isListening]);
 
-  // Timer State
+  // Focus Timer State
   const [timerMode, setTimerMode] = useState<"work" | "break">("work");
   const [workDuration, setWorkDuration] = useState(25);
   const [breakDuration, setBreakDuration] = useState(5);
@@ -50,10 +83,10 @@ export default function StudyCommandCenter({ userId }: { userId: string }) {
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
   useEffect(() => {
-    let interval: any = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (isTimerRunning && timeLeft > 0) {
       interval = setInterval(() => {
-        setTimeLeft(t => t - 1);
+        setTimeLeft((t) => t - 1);
       }, 1000);
     } else if (isTimerRunning && timeLeft === 0) {
       if (timerMode === "work") {
@@ -65,7 +98,9 @@ export default function StudyCommandCenter({ userId }: { userId: string }) {
       }
       setIsTimerRunning(false);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [isTimerRunning, timeLeft, timerMode, workDuration, breakDuration]);
 
   useEffect(() => {
@@ -79,21 +114,21 @@ export default function StudyCommandCenter({ userId }: { userId: string }) {
     setIsTimerRunning(false);
     setTimeLeft(timerMode === "work" ? workDuration * 60 : breakDuration * 60);
   };
-  
+
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
-  const addTask = async (e?: React.FormEvent) => {
+  const addTask = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!newTaskTitle.trim()) return;
 
     const id = "task_" + Date.now().toString(36) + Math.random().toString(36).substring(2, 5);
     const newTask: StudyTask = {
       id,
-      title: newTaskTitle,
+      title: newTaskTitle.trim(),
       subject: "General",
       goalLevel: "daily",
       priority: "medium",
@@ -101,103 +136,171 @@ export default function StudyCommandCenter({ userId }: { userId: string }) {
       dueDate: null,
       dueTime: null,
       createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
     };
 
-    try {
-      await setDoc(doc(db, "users", userId, "studyTasks", id), newTask);
-      setNewTaskTitle("");
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, "studyTasks");
-    }
+    saveCollectionItem("studyTasks", newTask);
+    setNewTaskTitle("");
   };
 
-  const toggleTaskStatus = async (task: StudyTask) => {
-    try {
-      const updatedTask = {
-        ...task,
-        status: task.status === "completed" ? "pending" : "completed",
-        updatedAt: new Date().toISOString()
-      };
-      await setDoc(doc(db, "users", userId, "studyTasks", task.id), updatedTask, { merge: true });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, "studyTasks");
-    }
+  const toggleTaskStatus = (task: StudyTask) => {
+    patchCollectionItem("studyTasks", task.id, {
+      status: task.status === "completed" ? "pending" : "completed",
+      updatedAt: new Date().toISOString(),
+    });
   };
 
-  const deleteTask = async (taskId: string) => {
-    if (!confirm("Delete this task?")) return;
-    try {
-      await deleteDoc(doc(db, "users", userId, "studyTasks", taskId));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, "studyTasks");
-    }
+  const deleteTask = (taskId: string) => {
+    if (!window.confirm("Delete this study task?")) return;
+    deleteCollectionItem("studyTasks", taskId);
   };
 
-  const startVoiceCapture = () => {
-    setIsListening(true);
+  const startVoiceCapture = async () => {
     setTranscript("");
     setVoiceSuccess(false);
-    
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition) {
+    setErrorMsg("");
+    finalTranscriptRef.current = "";
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setErrorMsg(
+        "Voice dictation is not supported in this browser. Please type your tasks instead."
+      );
+      inputRef.current?.focus();
+      return;
+    }
+
+    // Check microphone permission cleanly before starting recognition
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+      } catch (err: any) {
+        const name = err?.name || "";
+        if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+          setErrorMsg(
+            "Microphone access is blocked. Allow microphone permission in your browser settings or type your task directly."
+          );
+        } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+          setErrorMsg(
+            "No microphone was detected on this device. Please type your task directly."
+          );
+        } else {
+          setErrorMsg(
+            "Could not access the microphone right now. Please type your task directly."
+          );
+        }
+        inputRef.current?.focus();
+        return;
+      }
+    }
+
+    try {
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      let finalTranscript = '';
-      
+      recognition.lang = navigator.language || "en-US";
+
+      let errored = false;
+
       recognition.onresult = (event: any) => {
-        let interimTranscript = '';
+        let interimTranscript = "";
         for (let i = event.resultIndex; i < event.results.length; ++i) {
           if (event.results[i].isFinal) {
-            finalTranscript += event.results[i][0].transcript + " ";
+            finalTranscriptRef.current += event.results[i][0].transcript + " ";
           } else {
             interimTranscript += event.results[i][0].transcript;
           }
         }
-        setTranscript(finalTranscript + interimTranscript);
+        setTranscript(finalTranscriptRef.current + interimTranscript);
       };
-      
+
       recognition.onerror = (event: any) => {
-        console.error("Speech recognition error", event.error);
-        stopAndProcess(finalTranscript);
+        errored = true;
+        isListeningRef.current = false;
+        setIsListening(false);
+        recognitionRef.current = null;
+
+        const code = event?.error || "";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setErrorMsg(
+            "Microphone access is blocked. Allow microphone permission in your browser settings or type your task directly."
+          );
+          inputRef.current?.focus();
+        } else if (code === "audio-capture") {
+          setErrorMsg(
+            "No microphone was detected on this device. Please type your task directly."
+          );
+          inputRef.current?.focus();
+        } else if (code === "network") {
+          setErrorMsg(
+            "Voice recognition lost connection. Please check your internet or type your task."
+          );
+        } else if (code !== "aborted" && code !== "no-speech") {
+          setErrorMsg(
+            "Voice recognition stopped unexpectedly. Please try again or type your task."
+          );
+        }
       };
-      
+
       recognition.onend = () => {
-        if (isListening) stopAndProcess(finalTranscript);
+        recognitionRef.current = null;
+        const wasListening = isListeningRef.current;
+        isListeningRef.current = false;
+        setIsListening(false);
+        if (!errored && wasListening && finalTranscriptRef.current.trim()) {
+          stopAndProcess(finalTranscriptRef.current);
+        }
       };
-      
+
+      recognitionRef.current = recognition;
+      isListeningRef.current = true;
+      setIsListening(true);
       recognition.start();
-      setRecognitionInstance(recognition);
-    } else {
-      setTimeout(() => {
-        stopAndProcess("Finish Biology Chapter 4 and Chemistry Chapter 3 MCQ.");
-      }, 3000);
+    } catch {
+      recognitionRef.current = null;
+      isListeningRef.current = false;
+      setIsListening(false);
+      setErrorMsg(
+        "Microphone access is unavailable in this window. Please type your task directly."
+      );
+      inputRef.current?.focus();
     }
   };
 
-  const stopAndProcess = async (finalText: string = transcript) => {
-    if (recognitionInstance) {
-      recognitionInstance.stop();
-      setRecognitionInstance(null);
+  const stopAndProcess = async (finalText?: string) => {
+    const textToProcess = (finalText ?? (finalTranscriptRef.current || transcript)).trim();
+    isListeningRef.current = false;
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+      recognitionRef.current = null;
     }
-    
+
     setIsListening(false);
-    
-    if (!finalText.trim()) return;
-    
+    finalTranscriptRef.current = "";
+    if (!textToProcess) return;
+
     setIsProcessing(true);
+    setErrorMsg("");
     try {
       const res = await fetch("/api/ai/process-study-voice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transcript: finalText })
+        body: JSON.stringify({ transcript: textToProcess }),
       });
       const data = await res.json();
-      
+
       if (data.tasks && Array.isArray(data.tasks)) {
         for (const generatedTask of data.tasks) {
-          const id = "task_" + Date.now().toString(36) + Math.random().toString(36).substring(2, 5);
+          const id =
+            "task_" + Date.now().toString(36) + Math.random().toString(36).substring(2, 5);
           const newTask: StudyTask = {
             id,
             title: generatedTask.title || "Untitled Task",
@@ -208,320 +311,375 @@ export default function StudyCommandCenter({ userId }: { userId: string }) {
             dueDate: null,
             dueTime: null,
             createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
+            updatedAt: new Date().toISOString(),
           };
-          await setDoc(doc(db, "users", userId, "studyTasks", id), newTask);
+          saveCollectionItem("studyTasks", newTask);
         }
       }
       setVoiceSuccess(true);
       setTimeout(() => setVoiceSuccess(false), 3000);
     } catch (err) {
       console.error("Failed to process voice tasks:", err);
-      alert("Failed to process voice. Please try again.");
+      setErrorMsg("Could not process voice tasks. Please try again.");
     } finally {
       setIsProcessing(false);
       setTranscript("");
     }
   };
 
-  if (loading) return <div className="p-10 text-sky-600 font-medium animate-pulse">Loading Study OS...</div>;
+  const completedCount = tasks.filter((t) => t.status === "completed").length;
+  const pendingCount = tasks.length - completedCount;
+  const progressPercentage =
+    tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0;
+  const focusScore =
+    completedCount > 0 ? Math.min(100, Math.round(completedCount * 10 + progressPercentage / 2)) : 0;
 
-  const completedCount = tasks.filter(t => t.status === "completed").length;
-  const progressPercentage = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0;
-
-  const getPriorityColor = (priority: string) => {
+  const getPriorityClasses = (priority: string) => {
     switch (priority) {
-      case 'critical': return 'text-red-700 bg-red-100 border-red-200';
-      case 'high': return 'text-orange-700 bg-orange-100 border-orange-200';
-      case 'low': return 'text-blue-700 bg-blue-100 border-blue-200';
-      default: return 'text-sky-700 bg-sky-100 border-sky-200';
+      case "critical":
+        return "bg-negative-bg text-negative";
+      case "high":
+        return "bg-warning-bg text-warning";
+      case "low":
+        return "bg-sage-soft text-ink-secondary";
+      default:
+        return "bg-input text-ink-secondary";
     }
   };
 
   return (
-    <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-6 md:space-y-8 bg-sky-50 min-h-[calc(100vh-2rem)] rounded-3xl border-2 border-sky-100 shadow-sm">
-      
-      {/* Header */}
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border-2 border-sky-200 shadow-sm">
-        <div className="flex items-center gap-4">
-          <div className="p-4 bg-sky-100 rounded-2xl border-2 border-sky-200 text-sky-600">
-            <GraduationCap size={32} />
-          </div>
-          <div>
-            <h1 className="text-2xl md:text-3xl font-black tracking-tight text-sky-950">STUDY OS</h1>
-            <p className="text-sm font-medium text-sky-700 mt-1">Academic execution command center.</p>
-          </div>
-        </div>
-      </header>
+    <div className="space-y-6 max-w-6xl mx-auto pb-8 text-left">
+      {/* Page Header */}
+      <div>
+        <h1 className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-[1.08] text-ink">
+          Study OS
+        </h1>
+        <p className="text-sm text-ink-secondary mt-1">
+          Academic execution checklist, voice capture, and deep focus timer.
+        </p>
+      </div>
 
-      {/* Analytics Dashboard */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-3xl border-2 border-sky-200 shadow-sm relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-sky-100 rounded-full blur-xl -translate-y-1/2 translate-x-1/2"></div>
-          <p className="text-[10px] font-bold text-sky-600 uppercase tracking-widest mb-2 relative z-10">Progress</p>
-          <div className="flex items-end gap-2 relative z-10">
-            <span className="text-3xl font-black text-sky-950">{progressPercentage}%</span>
-          </div>
-          <div className="w-full bg-sky-100 rounded-full h-2 mt-4 relative z-10 p-0.5">
-            <div className="bg-sky-500 h-full rounded-full transition-all" style={{ width: `${progressPercentage}%` }}></div>
-          </div>
-        </div>
-        <div className="bg-white p-5 rounded-3xl border-2 border-sky-200 shadow-sm">
-          <p className="text-[10px] font-bold text-sky-600 uppercase tracking-widest mb-2">Pending</p>
-          <div className="flex items-end gap-2">
-            <span className="text-3xl font-black text-sky-950">{tasks.length - completedCount}</span>
+      {/* Analytics Summary */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="os-card-white p-5 flex flex-col justify-between">
+          <p className="text-xs font-medium text-ink-secondary">Progress</p>
+          <p className="text-3xl font-semibold text-ink tabular-nums mt-2">
+            {progressPercentage}%
+          </p>
+          <div className="w-full h-2 bg-track rounded-full overflow-hidden mt-3">
+            <div
+              className="h-full bg-ink rounded-full transition-all duration-500"
+              style={{ width: `${progressPercentage}%` }}
+            />
           </div>
         </div>
-        <div className="bg-white p-5 rounded-3xl border-2 border-sky-200 shadow-sm">
-          <p className="text-[10px] font-bold text-sky-600 uppercase tracking-widest mb-2">Completed</p>
-          <div className="flex items-end gap-2">
-            <span className="text-3xl font-black text-sky-950">{completedCount}</span>
-          </div>
+
+        <div className="os-card-sage p-5 flex flex-col justify-between">
+          <p className="text-xs font-medium text-ink-secondary">Pending</p>
+          <p className="text-3xl font-semibold text-ink tabular-nums mt-2">{pendingCount}</p>
+          <p className="text-xs text-ink-muted mt-3">Tasks remaining</p>
         </div>
-        <div className="bg-sky-100 p-5 rounded-3xl border-2 border-sky-300 shadow-sm">
-          <p className="text-[10px] font-bold text-sky-700 uppercase tracking-widest mb-2">Focus Score</p>
-          <div className="flex items-end gap-2 text-sky-950">
-            <span className="text-3xl font-black">
-              {completedCount > 0 ? Math.min(100, completedCount * 10 + progressPercentage / 2).toFixed(0) : 0}
-            </span>
-            <Zap size={20} className="text-amber-500 mb-1" fill="currentColor" />
-          </div>
+
+        <div className="os-card-sage p-5 flex flex-col justify-between">
+          <p className="text-xs font-medium text-ink-secondary">Completed</p>
+          <p className="text-3xl font-semibold text-ink tabular-nums mt-2">{completedCount}</p>
+          <p className="text-xs text-ink-muted mt-3">Finished items</p>
+        </div>
+
+        <div className="os-card-white p-5 flex flex-col justify-between">
+          <p className="text-xs font-medium text-ink-secondary flex items-center gap-1.5">
+            <Zap size={13} className="text-ink" />
+            Focus Score
+          </p>
+          <p className="text-3xl font-semibold text-ink tabular-nums mt-2">{focusScore}</p>
+          <p className="text-xs text-ink-muted mt-3">Momentum index</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
-        
-        {/* Left Column: Input & Tasks */}
-        <div className="lg:col-span-2 space-y-6">
-          
-          {/* Input Section */}
-          <div className="bg-white p-2 rounded-3xl border-2 border-sky-200 shadow-sm flex flex-col md:flex-row gap-2">
+      {/* Main Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Left: Capture & Task List */}
+        <div className="lg:col-span-2 space-y-5">
+          {/* Input Bar */}
+          <div className="os-card-white p-2.5 flex items-center gap-2">
             <form onSubmit={addTask} className="flex-1 relative flex items-center">
+              <Plus className="absolute left-3.5 text-ink-muted" size={18} />
               <input
+                ref={inputRef}
                 type="text"
                 value={newTaskTitle}
                 onChange={(e) => setNewTaskTitle(e.target.value)}
-                placeholder="Type task or press mic..."
-                className="w-full p-4 pl-12 rounded-2xl bg-sky-50/50 border-2 border-transparent focus:border-sky-300 outline-none transition-all text-sky-950 font-medium placeholder:text-sky-400"
+                placeholder="Type a study task or tap mic..."
+                className="w-full py-3 pl-10 pr-3 rounded-2xl bg-input text-ink text-sm font-medium placeholder:text-ink-muted outline-none"
                 disabled={isProcessing || isListening}
               />
-              <Plus className="absolute left-4 text-sky-400" size={24} />
             </form>
-            
-            <button 
+
+            <button
               type="button"
-              onClick={() => isListening ? stopAndProcess() : startVoiceCapture()}
+              onClick={() => (isListening ? stopAndProcess() : startVoiceCapture())}
               disabled={isProcessing}
-              className={`shrink-0 md:w-16 h-14 md:h-auto rounded-2xl flex items-center justify-center font-bold transition-all border-2 ${
-                isProcessing ? "bg-sky-100 text-sky-400 border-sky-200 cursor-not-allowed" :
-                isListening 
-                  ? "bg-red-500 text-white border-red-600 shadow-md animate-pulse" 
-                  : "bg-sky-600 text-white border-sky-700 hover:bg-sky-500 shadow-sm"
+              className={`shrink-0 w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                isProcessing
+                  ? "bg-sage text-ink-muted cursor-not-allowed"
+                  : isListening
+                  ? "bg-negative text-white"
+                  : "os-btn-circle"
               }`}
+              title="Dictate Study Tasks"
             >
-              {isListening ? <MicOff size={24} /> : <Mic size={24} />}
+              {isListening ? <MicOff size={18} /> : <Mic size={18} />}
             </button>
           </div>
 
-          {/* Voice States */}
+          {errorMsg && (
+            <div className="bg-warning-bg text-warning rounded-2xl px-4 py-3 flex items-start gap-2.5 text-sm font-medium">
+              <AlertCircle size={17} className="shrink-0 mt-0.5" />
+              <span className="flex-1">{errorMsg}</span>
+              <button
+                type="button"
+                onClick={() => setErrorMsg("")}
+                className="p-0.5 rounded-lg hover:bg-black/5 cursor-pointer shrink-0"
+                aria-label="Dismiss notice"
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )}
+
           {isListening && (
-            <div className="bg-red-50 border-2 border-red-200 rounded-3xl p-6 shadow-sm text-center space-y-4 animate-in fade-in slide-in-from-top-2">
-              <div className="flex justify-center">
-                <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center animate-bounce">
-                  <Mic size={32} />
-                </div>
+            <div className="os-card-white p-6 text-center space-y-4">
+              <div className="w-12 h-12 rounded-full bg-negative-bg text-negative flex items-center justify-center mx-auto">
+                <Mic size={22} />
               </div>
               <div>
-                <h3 className="text-red-900 font-bold text-lg">Listening...</h3>
-                <p className="text-red-600 font-mono text-xl mt-1">{formatTime(recordingSeconds)}</p>
+                <h3 className="text-base font-semibold text-ink">Listening...</h3>
+                <p className="text-xl font-semibold text-ink-secondary tabular-nums mt-0.5">
+                  {formatTime(recordingSeconds)}
+                </p>
               </div>
-              <p className="text-red-700 font-medium italic">"{transcript || "Speak your tasks..."}"</p>
-              <button 
+              <p className="text-sm text-ink-secondary italic max-w-md mx-auto">
+                "{transcript || "Speak your study tasks..."}"
+              </p>
+              <button
+                type="button"
                 onClick={() => stopAndProcess()}
-                className="mx-auto flex items-center gap-2 px-6 py-3 bg-red-600 text-white font-bold rounded-xl shadow-sm hover:bg-red-700 transition-colors"
+                className="os-btn-primary px-5 py-2.5 text-sm font-semibold cursor-pointer"
               >
-                <div className="w-3 h-3 bg-white rounded-sm" /> Stop & Process
+                Stop & Process
               </button>
             </div>
           )}
 
           {isProcessing && (
-            <div className="bg-sky-50 border-2 border-sky-200 rounded-3xl p-8 shadow-sm text-center space-y-4">
-              <div className="flex justify-center">
-                <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
-              </div>
-              <h3 className="text-sky-900 font-bold text-lg">Processing AI Tasks...</h3>
-              <p className="text-sky-600 font-medium text-sm">Converting voice into structured checklist items.</p>
+            <div className="os-card-sage p-6 text-center space-y-2">
+              <h3 className="text-sm font-semibold text-ink">Processing AI tasks...</h3>
+              <p className="text-xs text-ink-secondary">
+                Converting your voice note into structured checklist items.
+              </p>
             </div>
           )}
 
           {voiceSuccess && (
-            <div className="bg-emerald-50 border-2 border-emerald-200 rounded-3xl p-4 shadow-sm flex items-center gap-3 text-emerald-700 animate-in fade-in slide-in-from-top-2">
-              <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center shrink-0">
-                <Check size={20} className="text-emerald-600" />
-              </div>
-              <div className="font-bold">Tasks successfully extracted and added!</div>
+            <div className="bg-positive-bg text-positive rounded-2xl p-4 flex items-center gap-2.5 text-sm font-medium">
+              <Check size={18} />
+              <span>Tasks extracted and added to your list.</span>
             </div>
           )}
 
           {/* Task List */}
-          <div className="space-y-4">
-            <h2 className="text-[11px] font-black text-sky-600 uppercase tracking-widest pl-2">Execution List</h2>
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 px-1">
+              <h2 className="text-[15px] font-semibold text-ink">Execution List</h2>
+              <span className="text-xs font-semibold bg-ink text-card px-2 py-0.5 rounded-full tabular-nums">
+                {pendingCount}
+              </span>
+            </div>
 
             {tasks.length === 0 ? (
-              <div className="text-center p-10 border-2 border-dashed border-sky-200 rounded-3xl bg-white text-sky-400 flex flex-col items-center">
-                <Target className="w-12 h-12 mb-4 opacity-50" />
-                <p className="font-bold text-sky-800 text-lg">Clear deck.</p>
-                <p className="text-sm font-medium mt-1">Use the mic to dictate tasks (e.g. "Finish Chapter 4").</p>
+              <div className="os-card-white p-12 text-center flex flex-col items-center">
+                <div className="w-12 h-12 rounded-2xl bg-sage-soft flex items-center justify-center text-ink-secondary mb-3">
+                  <Target size={22} />
+                </div>
+                <p className="text-base font-semibold text-ink">Clear deck</p>
+                <p className="text-sm text-ink-muted mt-1 max-w-xs">
+                  Add a study task above or dictate items with the microphone.
+                </p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {tasks.map(task => (
-                  <div 
-                    key={task.id} 
-                    className={`group flex items-center gap-4 p-4 rounded-3xl border-2 transition-all cursor-pointer ${
-                      task.status === "completed" 
-                        ? "bg-sky-50/50 border-transparent opacity-60 hover:opacity-100" 
-                        : "bg-white border-sky-200 hover:border-sky-300 shadow-sm"
-                    }`}
-                    onClick={() => toggleTaskStatus(task)}
-                  >
-                    <div className="shrink-0 relative flex items-center justify-center">
-                      <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
-                        task.status === "completed" ? "bg-emerald-500 border-emerald-500 text-white" : "border-sky-300 text-transparent"
-                      }`}>
-                        <Check size={14} className={task.status === "completed" ? "opacity-100" : "opacity-0"} />
-                      </div>
-                    </div>
-                    
-                    <div className="flex-1 min-w-0">
-                      <p className={`font-bold text-sm md:text-base transition-all ${
-                        task.status === "completed" ? "line-through text-sky-700/50" : "text-sky-950"
-                      }`}>
-                        {task.title}
-                      </p>
-                      
-                      {task.status !== "completed" && (
-                        <div className="flex items-center gap-2 mt-2 flex-wrap">
-                          <span className="px-2 py-1 bg-sky-100 text-sky-700 rounded-lg text-[9px] font-black uppercase tracking-wider flex items-center gap-1">
-                            <BookMarked size={10} />
-                            {task.subject}
-                          </span>
-                          <span className={`px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${getPriorityColor(task.priority)}`}>
-                            {task.priority}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteTask(task.id);
-                      }}
-                      className="w-10 h-10 flex items-center justify-center text-sky-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors opacity-0 group-hover:opacity-100"
+              <div className="space-y-2.5">
+                {tasks.map((task) => {
+                  const done = task.status === "completed";
+                  return (
+                    <div
+                      key={task.id}
+                      onClick={() => toggleTaskStatus(task)}
+                      className={`p-4 rounded-[22px] flex items-center gap-3.5 transition-all cursor-pointer group ${
+                        done
+                          ? "bg-sage-soft opacity-70 hover:opacity-100"
+                          : "os-card-white hover:shadow-md"
+                      }`}
                     >
-                      <Trash2 size={18} />
-                    </button>
-                  </div>
-                ))}
+                      <div
+                        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                          done ? "bg-ink text-card" : "border-2 border-track"
+                        }`}
+                      >
+                        {done && <Check size={13} strokeWidth={2.5} />}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={`text-sm font-medium transition-colors ${
+                            done ? "line-through text-ink-muted" : "text-ink"
+                          }`}
+                        >
+                          {task.title}
+                        </p>
+                        {!done && (
+                          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium bg-sage-soft text-ink-secondary px-2 py-0.5 rounded-full">
+                              <BookMarked size={10} />
+                              {task.subject}
+                            </span>
+                            <span
+                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize ${getPriorityClasses(
+                                task.priority
+                              )}`}
+                            >
+                              {task.priority}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteTask(task.id);
+                        }}
+                        className="p-2 text-ink-muted hover:text-negative hover:bg-negative-bg rounded-xl transition-colors cursor-pointer shrink-0"
+                        title="Delete task"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Column: Timer */}
-        <div className="lg:col-span-1">
-          <div className="bg-sky-600 text-white p-6 md:p-8 rounded-3xl border-2 border-sky-700 shadow-md relative overflow-hidden sticky top-6">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-sky-400/30 rounded-full blur-2xl -translate-y-1/2 translate-x-1/3"></div>
-            
-            <div className="relative z-10 flex flex-col items-center text-center">
-              <div className="flex items-center gap-2 mb-2 text-sky-100 font-bold tracking-widest text-xs uppercase">
-                <Timer size={16} />
-                <span>Focus Timer</span>
-              </div>
-              
-              <div className="flex items-center gap-2 bg-sky-700/50 p-1.5 rounded-2xl mb-8 backdrop-blur-sm border border-sky-500/50">
-                <button 
-                  onClick={() => {
-                    setTimerMode("work");
-                    setIsTimerRunning(false);
-                    setTimeLeft(workDuration * 60);
+        {/* Right: Signature Near-Black Pomodoro Focus Timer */}
+        <div>
+          <div className="bg-nav text-white rounded-[28px] p-6 sm:p-7 flex flex-col items-center text-center lg:sticky lg:top-6 shadow-[var(--shadow-dock)]">
+            <div className="flex items-center gap-2 text-white/60 text-xs font-semibold tracking-wider uppercase mb-5">
+              <Timer size={14} />
+              <span>Focus Timer</span>
+            </div>
+
+            {/* Mode Switcher */}
+            <div className="inline-flex bg-white/10 p-1 rounded-2xl mb-7">
+              <button
+                type="button"
+                onClick={() => {
+                  setTimerMode("work");
+                  setIsTimerRunning(false);
+                  setTimeLeft(workDuration * 60);
+                }}
+                className={`px-5 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
+                  timerMode === "work" ? "bg-white text-nav" : "text-white/70 hover:text-white"
+                }`}
+              >
+                Work
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTimerMode("break");
+                  setIsTimerRunning(false);
+                  setTimeLeft(breakDuration * 60);
+                }}
+                className={`px-5 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
+                  timerMode === "break" ? "bg-white text-nav" : "text-white/70 hover:text-white"
+                }`}
+              >
+                Break
+              </button>
+            </div>
+
+            <div className="text-[64px] font-semibold tracking-[-0.04em] leading-none tabular-nums mb-7">
+              {formatTime(timeLeft)}
+            </div>
+
+            <div className="flex items-center gap-3 w-full">
+              <button
+                type="button"
+                onClick={toggleTimer}
+                className={`flex-1 h-12 rounded-2xl text-sm font-semibold transition-opacity cursor-pointer hover:opacity-90 ${
+                  isTimerRunning
+                    ? "bg-white/15 text-white border border-white/20"
+                    : "bg-white text-[#111312]"
+                }`}
+              >
+                {isTimerRunning ? "Pause" : "Start Focus"}
+              </button>
+              <button
+                type="button"
+                onClick={resetTimer}
+                className="w-12 h-12 rounded-2xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                title="Reset timer"
+              >
+                <RotateCcw size={18} />
+              </button>
+            </div>
+
+            <div className="w-full mt-7 pt-6 border-t border-white/10 space-y-4">
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs text-white/70 font-medium">
+                  <span>Work</span>
+                  <span className="tabular-nums text-white">{workDuration}m</span>
+                </div>
+                <input
+                  type="range"
+                  min="5"
+                  max="60"
+                  step="5"
+                  value={workDuration}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value);
+                    setWorkDuration(val);
+                    if (timerMode === "work" && !isTimerRunning) setTimeLeft(val * 60);
                   }}
-                  className={`px-5 py-2 text-sm font-bold rounded-xl transition-colors ${timerMode === "work" ? "bg-white text-sky-700 shadow-sm" : "text-sky-100 hover:text-white"}`}
-                >
-                  Work
-                </button>
-                <button 
-                  onClick={() => {
-                    setTimerMode("break");
-                    setIsTimerRunning(false);
-                    setTimeLeft(breakDuration * 60);
-                  }}
-                  className={`px-5 py-2 text-sm font-bold rounded-xl transition-colors ${timerMode === "break" ? "bg-amber-400 text-amber-950 shadow-sm" : "text-sky-100 hover:text-white"}`}
-                >
-                  Break
-                </button>
+                  className="w-full accent-white h-1.5 bg-white/20 rounded-full cursor-pointer"
+                />
               </div>
 
-              <div className="text-7xl md:text-8xl font-black font-sans tracking-tighter tabular-nums drop-shadow-sm mb-8">
-                {formatTime(timeLeft)}
-              </div>
-              
-              <div className="flex items-center justify-center gap-4 w-full">
-                <button 
-                  onClick={toggleTimer}
-                  className={`flex-1 h-16 flex items-center justify-center rounded-2xl font-bold text-lg transition-all shadow-sm border-2 ${isTimerRunning ? 'bg-amber-400 text-amber-950 border-amber-500 hover:bg-amber-300' : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50'}`}
-                >
-                  {isTimerRunning ? "Pause" : "Start"}
-                </button>
-                <button 
-                  onClick={resetTimer}
-                  className="w-16 h-16 flex items-center justify-center rounded-2xl bg-sky-700 text-sky-100 hover:bg-sky-800 transition-colors border-2 border-sky-500"
-                >
-                  <RotateCcw size={24} />
-                </button>
-              </div>
-              
-              <div className="w-full mt-8 pt-6 border-t border-sky-500/50 space-y-5">
-                <div className="space-y-2">
-                  <div className="flex justify-between text-[11px] font-bold text-sky-100 uppercase tracking-wider">
-                    <span>Work</span>
-                    <span>{workDuration}m</span>
-                  </div>
-                  <input 
-                    type="range" min="5" max="60" step="5"
-                    value={workDuration}
-                    onChange={(e) => {
-                      setWorkDuration(parseInt(e.target.value));
-                      if (timerMode === "work" && !isTimerRunning) setTimeLeft(parseInt(e.target.value) * 60);
-                    }}
-                    className="w-full accent-white h-2 bg-sky-700 rounded-lg appearance-none cursor-pointer"
-                  />
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs text-white/70 font-medium">
+                  <span>Break</span>
+                  <span className="tabular-nums text-white">{breakDuration}m</span>
                 </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between text-[11px] font-bold text-sky-100 uppercase tracking-wider">
-                    <span>Break</span>
-                    <span>{breakDuration}m</span>
-                  </div>
-                  <input 
-                    type="range" min="1" max="30" step="1"
-                    value={breakDuration}
-                    onChange={(e) => {
-                      setBreakDuration(parseInt(e.target.value));
-                      if (timerMode === "break" && !isTimerRunning) setTimeLeft(parseInt(e.target.value) * 60);
-                    }}
-                    className="w-full accent-amber-400 h-2 bg-sky-700 rounded-lg appearance-none cursor-pointer"
-                  />
-                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="30"
+                  step="1"
+                  value={breakDuration}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value);
+                    setBreakDuration(val);
+                    if (timerMode === "break" && !isTimerRunning) setTimeLeft(val * 60);
+                  }}
+                  className="w-full accent-white h-1.5 bg-white/20 rounded-full cursor-pointer"
+                />
               </div>
             </div>
           </div>
         </div>
-
       </div>
-
     </div>
   );
 }
-

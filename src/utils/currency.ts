@@ -11,26 +11,25 @@ export interface Currency {
 }
 
 export const SUPPORTED_CURRENCIES: Currency[] = [
-  { code: "USD", symbol: "$", name: "US Dollar" },
   { code: "BDT", symbol: "৳", name: "Bangladeshi Taka" },
+  { code: "USD", symbol: "$", name: "US Dollar" },
   { code: "EUR", symbol: "€", name: "Euro" },
-  { code: "GBP", symbol: "£", name: "British Pound" },
-  { code: "JPY", symbol: "¥", name: "Japanese Yen" },
-  { code: "CAD", symbol: "C$", name: "Canadian Dollar" },
-  { code: "AUD", symbol: "A$", name: "Australian Dollar" },
-  { code: "SGD", symbol: "S$", name: "Singapore Dollar" }
 ];
+
+export const ALLOWED_CURRENCY_CODES = ["BDT", "USD", "EUR"] as const;
 
 export const FALLBACK_RATES: Record<string, number> = {
   USD: 1.0,
   BDT: 117.5,
   EUR: 0.92,
-  GBP: 0.78,
-  JPY: 156.4,
-  CAD: 1.36,
-  AUD: 1.51,
-  SGD: 1.34
 };
+
+export function normalizeCurrency(code?: string): string {
+  if (code && ALLOWED_CURRENCY_CODES.includes(code as (typeof ALLOWED_CURRENCY_CODES)[number])) {
+    return code;
+  }
+  return "USD";
+}
 
 export function getCurrency(code: string): Currency {
   return SUPPORTED_CURRENCIES.find(c => c.code === code) || { code: "USD", symbol: "$", name: "US Dollar" };

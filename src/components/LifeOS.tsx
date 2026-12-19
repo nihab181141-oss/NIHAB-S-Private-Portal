@@ -4,28 +4,26 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { db, OperationType, handleFirestoreError } from "../firebase";
-import { collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, limit } from "firebase/firestore";
 import { LifeLog } from "../types";
-import { 
-  BookOpen, 
-  Dumbbell, 
-  Moon, 
-  Sparkles, 
-  CheckCircle2, 
-  Trash2, 
-  RefreshCw, 
+import {
+  subscribeCollection,
+  saveCollectionItem,
+  deleteCollectionItem,
+} from "../services/localStore";
+import {
+  BookOpen,
+  Dumbbell,
+  Moon,
+  Sparkles,
+  CheckCircle2,
+  Trash2,
   Calendar,
   Heart,
   TrendingUp,
   Sliders,
-  Plus
+  Plus,
+  RotateCcw,
 } from "lucide-react";
-import { motion } from "motion/react";
-
-interface LifeOSProps {
-  userId: string;
-}
 
 const COMMON_HABITS = [
   "Awake for Tahajjud",
@@ -34,7 +32,7 @@ const COMMON_HABITS = [
   "Deep Work Session",
   "Networking/SaaS Outreach",
   "Family Connection",
-  "Cold Shower Protocol"
+  "Cold Shower Protocol",
 ];
 
 // Formula to calculate the dynamic daily Life Score (0-100)
@@ -69,9 +67,9 @@ export function computeDailyLifeScore(log: Partial<LifeLog>): number {
   return Math.round(score);
 }
 
-export default function LifeOS({ userId }: LifeOSProps) {
+export default function LifeOS() {
   const [logs, setLogs] = useState<LifeLog[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [savedNotice, setSavedNotice] = useState(false);
 
   // Form parameters
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
@@ -84,50 +82,46 @@ export default function LifeOS({ userId }: LifeOSProps) {
   const [customHabits, setCustomHabits] = useState<string[]>([]);
   const [habitText, setHabitText] = useState("");
 
-  const collPath = `users/${userId}/lifelogs`;
-
-  // Real-time synchronization
   useEffect(() => {
-    setLoading(true);
-    const q = query(collection(db, "users", userId, "lifelogs"), orderBy("date", "desc"), limit(60));
-    
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const items: LifeLog[] = [];
-      snapshot.forEach((doc) => {
-        items.push({ id: doc.id, ...doc.data() } as LifeLog);
-      });
-      setLogs(items);
-      setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, collPath);
+    const unsub = subscribeCollection("lifelogs", (items) => {
+      setLogs(items.slice(0, 60));
     });
-
-    return () => unsubscribe();
-  }, [userId]);
+    return () => unsub();
+  }, []);
 
   const activeLog = logs[0] || null;
 
   // Compute stats
-  const averageLifeScore = logs.length > 0
-    ? Math.round(logs.reduce((sum, l) => sum + (l.lifeScore || 0), 0) / logs.length)
-    : 0;
+  const averageLifeScore =
+    logs.length > 0
+      ? Math.round(logs.reduce((sum, l) => sum + (l.lifeScore || 0), 0) / logs.length)
+      : 0;
 
-  // Calculate consistency score (percentage of logs where lifeScore is >= 70)
-  const consistencyScore = logs.length > 0
-    ? Math.round((logs.filter(l => (l.lifeScore || 0) >= 70).length / logs.length) * 100)
-    : 0;
+  const consistencyScore =
+    logs.length > 0
+      ? Math.round((logs.filter((l) => (l.lifeScore || 0) >= 70).length / logs.length) * 100)
+      : 0;
 
-  const averageStudyHrs = logs.length > 0
-    ? (logs.reduce((sum, l) => sum + (l.studyHours || 0), 0) / logs.length).toFixed(1)
-    : "0.0";
+  const averageStudyHrs =
+    logs.length > 0
+      ? (logs.reduce((sum, l) => sum + (l.studyHours || 0), 0) / logs.length).toFixed(1)
+      : "0.0";
 
-  const handleSaveLog = async (e: React.FormEvent) => {
+  const expectedScore = computeDailyLifeScore({
+    studyHours: parseFloat(studyHours) || 0,
+    gym,
+    sleepHours: parseFloat(sleepHours) || 0,
+    prayersCount: parseInt(prayersCount) || 0,
+    quranPages: parseInt(quranPages) || 0,
+    productivityScore: parseInt(productivityScore) || 0,
+  });
+
+  // Recent 7-day capsule chart data (oldest -> newest)
+  const chartLogs = [...logs].slice(0, 7).reverse();
+
+  const handleSaveLog = (e: React.FormEvent) => {
     e.preventDefault();
     if (!date) return;
-
-    // Daily snapshot uses YYYY-MM-DD format as document ID
-    const id = date;
-    const docRef = doc(db, "users", userId, "lifelogs", id);
 
     const partialLog: Partial<LifeLog> = {
       studyHours: parseFloat(studyHours) || 0,
@@ -138,10 +132,8 @@ export default function LifeOS({ userId }: LifeOSProps) {
       productivityScore: parseInt(productivityScore) || 0,
     };
 
-    const calculatedScore = computeDailyLifeScore(partialLog);
-
     const fullLog: LifeLog = {
-      id,
+      id: date,
       date,
       studyHours: partialLog.studyHours!,
       gym: partialLog.gym!,
@@ -150,32 +142,23 @@ export default function LifeOS({ userId }: LifeOSProps) {
       quranPages: partialLog.quranPages!,
       productivityScore: partialLog.productivityScore!,
       dailyHabits: customHabits,
-      lifeScore: calculatedScore,
-      updatedAt: new Date().toISOString()
+      lifeScore: computeDailyLifeScore(partialLog),
+      updatedAt: new Date().toISOString(),
     };
 
-    try {
-      await setDoc(docRef, fullLog);
-      // Reset some inputs but keep the date for reference
-      setStudyHours("");
-      setGym(false);
-      setSleepHours("");
-      setQuranPages("");
-      setCustomHabits([]);
-    } catch (err: any) {
-      console.error(err);
-      handleFirestoreError(err, OperationType.WRITE, `users/${userId}/lifelogs/${id}`);
-    }
+    saveCollectionItem("lifelogs", fullLog);
+    setStudyHours("");
+    setGym(false);
+    setSleepHours("");
+    setQuranPages("");
+    setCustomHabits([]);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2600);
   };
 
-  const handleDeleteLog = async (logId: string) => {
-    if (!window.confirm("Verify: Permanently delete this daily Life OS log entry?")) return;
-    try {
-      await deleteDoc(doc(db, "users", userId, "lifelogs", logId));
-    } catch (err: any) {
-      console.error(err);
-      handleFirestoreError(err, OperationType.DELETE, `users/${userId}/lifelogs/${logId}`);
-    }
+  const handleDeleteLog = (logId: string) => {
+    if (!window.confirm("Permanently delete this daily Life OS log entry?")) return;
+    deleteCollectionItem("lifelogs", logId);
   };
 
   const populateFields = (log: LifeLog) => {
@@ -191,7 +174,7 @@ export default function LifeOS({ userId }: LifeOSProps) {
 
   const toggleFormHabit = (habit: string) => {
     if (customHabits.includes(habit)) {
-      setCustomHabits(customHabits.filter(h => h !== habit));
+      setCustomHabits(customHabits.filter((h) => h !== habit));
     } else {
       setCustomHabits([...customHabits, habit]);
     }
@@ -206,334 +189,461 @@ export default function LifeOS({ userId }: LifeOSProps) {
   };
 
   return (
-    <div id="life-os-workspace" className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-neutral-800 dark:text-neutral-200 font-sans text-left animate-fade-in max-w-5xl mx-auto pb-12">
-      {/* KPI Performance banners */}
-      <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Average Life Score Card */}
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between h-36 shadow-[0_4px_12px_rgb(0,0,0,0.01)] hover:border-neutral-300 dark:hover:border-neutral-700 transition-all">
-          <div>
-            <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest block font-sans">Compounded Life Score</span>
-            <span className="text-3xl font-bold tracking-tight text-emerald-600 mt-2 block font-sans">{averageLifeScore}/100</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-neutral-450 dark:text-neutral-500">
-            <Sparkles size={14} className="text-emerald-500" />
-            <span>Spiritual & focus compounding</span>
-          </div>
+    <div id="life-os-workspace" className="space-y-6 text-left max-w-6xl mx-auto pb-8">
+      {/* Page Title */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-[1.08] text-ink">
+            Life & Habits
+          </h1>
+          <p className="text-sm text-ink-secondary mt-1">
+            Daily prayers, study velocity, fitness, sleep, and rituals.
+          </p>
         </div>
-
-        {/* Consistency Quotient */}
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between h-36 shadow-[0_4px_12px_rgb(0,0,0,0.01)] hover:border-neutral-300 dark:hover:border-neutral-700 transition-all">
-          <div>
-            <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest block font-sans">Consistency Quotient</span>
-            <span className="text-3xl font-bold tracking-tight text-neutral-905 dark:text-white mt-2 block font-sans">{consistencyScore}%</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-neutral-450 dark:text-neutral-500">
-            <TrendingUp size={14} className="text-neutral-500" />
-            <span>Target day frequency met</span>
-          </div>
-        </div>
-
-        {/* Daily Study Velocity */}
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between h-36 shadow-[0_4px_12px_rgb(0,0,0,0.01)] hover:border-neutral-300 dark:hover:border-neutral-700 transition-all">
-          <div>
-            <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest block font-sans">Mean Study Velocity</span>
-            <span className="text-3xl font-bold tracking-tight text-amber-600 mt-2 block font-sans">{averageStudyHrs} hrs/day</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-neutral-450 dark:text-neutral-500">
-            <BookOpen size={14} className="text-amber-500" />
-            <span>High priority deep work focus</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Historical Diary Log */}
-      <div className="lg:col-span-2 space-y-8">
-        {/* Live Daily review panel if exists */}
-        {activeLog && (
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 relative overflow-hidden shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left">
-            <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-3 mb-5">
-              <div className="flex items-center gap-1.5">
-                <Heart size={14} className="text-red-500" />
-                <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-neutral-400 dark:text-neutral-500">TODAY'S LIFE OS SNAPSHOT</span>
-              </div>
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Score: {activeLog.lifeScore}%</span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-              <div className="bg-neutral-50 dark:bg-neutral-955/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
-                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Focus / Study</span>
-                <span className="text-sm font-bold mt-1 block text-neutral-900 dark:text-white font-sans">{activeLog.studyHours} hours</span>
-              </div>
-              <div className="bg-neutral-50 dark:bg-neutral-955/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
-                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Gym Workout</span>
-                <span className="text-sm font-bold mt-1 block flex items-center gap-1.5 text-neutral-900 dark:text-white font-sans">
-                  <Dumbbell size={13} className={activeLog.gym ? "text-emerald-500 dark:text-emerald-400" : "text-neutral-400"} />
-                  {activeLog.gym ? "Completed" : "Rest Day"}
-                </span>
-              </div>
-              <div className="bg-neutral-50 dark:bg-neutral-955/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
-                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Sleep Pattern</span>
-                <span className="text-sm font-bold mt-1 block flex items-center gap-1.5 text-neutral-900 dark:text-white font-sans">
-                  <Moon size={13} className="text-indigo-500" />
-                  {activeLog.sleepHours} hours
-                </span>
-              </div>
-              <div className="bg-neutral-50 dark:bg-neutral-955/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
-                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Solah Prayers</span>
-                <span className="text-sm font-bold mt-1 block text-neutral-900 dark:text-white font-sans">{activeLog.prayersCount} / 5 Logged</span>
-              </div>
-              <div className="bg-neutral-50 dark:bg-neutral-955/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
-                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Quran Core</span>
-                <span className="text-sm font-bold mt-1 block text-neutral-900 dark:text-white font-sans">{activeLog.quranPages} pages</span>
-              </div>
-              <div className="bg-neutral-50 dark:bg-neutral-955/20 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850">
-                <span className="text-neutral-450 dark:text-neutral-500 block font-sans">Productivity Rating</span>
-                <span className="text-sm font-bold mt-1 block text-neutral-900 dark:text-white font-sans">{activeLog.productivityScore} / 100</span>
-              </div>
-            </div>
-
-            {activeLog.dailyHabits && activeLog.dailyHabits.length > 0 && (
-              <div className="mt-5 border-t border-neutral-100 dark:border-neutral-850 pt-4">
-                <span className="text-[10px] font-mono text-neutral-450 dark:text-neutral-500 uppercase tracking-widest block mb-2.5 font-bold">Logged Daily Rituals</span>
-                <div className="flex flex-wrap gap-2">
-                  {activeLog.dailyHabits.map((habit, idx) => (
-                    <span key={idx} className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/15 border border-emerald-100 dark:border-emerald-950/30 py-1 px-3 rounded-xl font-mono font-semibold">
-                      <CheckCircle2 size={12} />
-                      {habit}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+        {savedNotice && (
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-positive bg-positive-bg px-3.5 py-2 rounded-2xl self-start">
+            <CheckCircle2 size={14} />
+            <span>Daily snapshot saved</span>
           </div>
         )}
+      </div>
 
-        {/* List of historic days */}
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)]">
-          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-3.5 mb-4">
-            <span className="font-semibold text-xs font-sans tracking-widest uppercase text-neutral-400 dark:text-neutral-505">Historic Life OS logs</span>
-            <Calendar size={14} className="text-neutral-400 dark:text-neutral-500" />
+      {/* KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="os-card-white p-6 flex flex-col justify-between min-h-[136px]">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-ink-secondary flex items-center gap-2">
+              <Sparkles size={15} className="text-ink" />
+              Life Score
+            </span>
           </div>
+          <div className="flex items-baseline gap-1.5 mt-4">
+            <span className="text-3xl sm:text-4xl font-semibold tracking-tight text-ink tabular-nums">
+              {averageLifeScore}
+            </span>
+            <span className="text-sm text-ink-muted tabular-nums">/100 avg</span>
+          </div>
+          <p className="text-xs text-ink-muted mt-2">Spiritual & focus compounding</p>
+        </div>
 
-          {loading ? (
-            <div className="py-20 flex flex-col items-center justify-center space-y-2">
-              <RefreshCw className="animate-spin text-neutral-400" size={18} />
-              <span className="text-xs text-neutral-400 font-mono">LOADING DISCIPLINE STATS...</span>
-            </div>
-          ) : logs.length === 0 ? (
-            <div className="py-16 text-center text-xs text-neutral-400 dark:text-neutral-505 font-mono">
-              NO HABIT LOG SNAPSHOTS STORED YET.
-            </div>
-          ) : (
-            <div className="divide-y divide-neutral-100 dark:divide-neutral-850 max-h-[320px] overflow-y-auto pr-1.5 custom-scrollbar">
-              {logs.map((log) => (
-                <div key={log.id} className="py-4 flex items-center justify-between hover:bg-neutral-50 dark:hover:bg-neutral-850/30 px-3 rounded-2xl transition-colors group">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-mono text-neutral-400 dark:text-neutral-505">{log.date}</span>
-                    <div>
-                      <span className="text-xs font-bold text-neutral-900 dark:text-white block">Daily Habits Score</span>
-                      <span className="text-[11px] font-sans text-neutral-450 dark:text-neutral-500 block mt-0.5">Prayers: {log.prayersCount} • Study: {log.studyHours}h • Quran: {log.quranPages}p</span>
-                    </div>
-                  </div>
+        <div className="os-card-sage p-6 flex flex-col justify-between min-h-[136px]">
+          <span className="text-sm font-medium text-ink-secondary flex items-center gap-2">
+            <TrendingUp size={15} className="text-ink" />
+            Consistency
+          </span>
+          <div className="flex items-baseline gap-1.5 mt-4">
+            <span className="text-3xl sm:text-4xl font-semibold tracking-tight text-ink tabular-nums">
+              {consistencyScore}%
+            </span>
+          </div>
+          <p className="text-xs text-ink-muted mt-2">Days meeting 70+ target</p>
+        </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className={`text-[9px] font-sans font-bold py-1 px-2.5 rounded-lg border uppercase tracking-wider ${
-                      log.lifeScore >= 80 
-                        ? "bg-emerald-50 dark:bg-emerald-950/10 border-emerald-100 dark:border-emerald-950/30 text-emerald-600 dark:text-emerald-400" 
-                        : log.lifeScore >= 50 
-                          ? "bg-sky-50 dark:bg-sky-950/10 border-sky-100 dark:border-sky-950/30 text-sky-600 dark:text-sky-450" 
-                          : "bg-neutral-50 dark:bg-neutral-850 border-neutral-200 dark:border-neutral-800 text-neutral-500"
-                    }`}>
-                      {log.lifeScore}% Base
-                    </span>
-                    <button
-                      onClick={() => populateFields(log)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-850 px-2.5 py-1.5 rounded-xl hover:border-neutral-400 dark:hover:border-neutral-700 text-neutral-600 dark:text-neutral-300 cursor-pointer shadow-sm"
-                    >
-                      RESTORE
-                    </button>
-                    <button
-                      onClick={() => handleDeleteLog(log.id)}
-                      className="text-neutral-400 hover:text-red-500 dark:text-neutral-505 dark:hover:text-red-400 p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors cursor-pointer"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="os-card-sage p-6 flex flex-col justify-between min-h-[136px]">
+          <span className="text-sm font-medium text-ink-secondary flex items-center gap-2">
+            <BookOpen size={15} className="text-ink" />
+            Mean Study
+          </span>
+          <div className="flex items-baseline gap-1.5 mt-4">
+            <span className="text-3xl sm:text-4xl font-semibold tracking-tight text-ink tabular-nums">
+              {averageStudyHrs}
+            </span>
+            <span className="text-sm text-ink-muted">hrs/day</span>
+          </div>
+          <p className="text-xs text-ink-muted mt-2">Deep work daily average</p>
         </div>
       </div>
 
-      {/* Diary Entry Form */}
-      <div>
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 sticky top-6 shadow-[0_4px_12px_rgb(0,0,0,0.01)]">
-          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-850 pb-3.5 mb-5">
-            <span className="font-semibold text-xs font-sans tracking-widest uppercase text-neutral-400 dark:text-neutral-505">Insert Habits Snapshot</span>
-            <Sliders size={14} className="text-neutral-400 dark:text-neutral-505" />
-          </div>
-
-          <form onSubmit={handleSaveLog} className="space-y-4 text-xs font-sans text-left">
-            <div className="space-y-1.5">
-              <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Calendar Timestamp</label>
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-3 px-3.5 text-neutral-800 dark:text-white focus:border-neutral-400 dark:focus:border-neutral-700 outline-none font-sans shadow-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
-                <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Study Hours</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={studyHours}
-                  onChange={(e) => setStudyHours(e.target.value)}
-                  placeholder="e.g. 4.5"
-                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2.5 px-3 text-neutral-800 dark:text-white text-xs font-semibold outline-none focus:border-neutral-450 shadow-xs"
-                />
+      {/* Main Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 space-y-5">
+          {/* Signature Capsule Bar Chart for Recent Score History */}
+          {chartLogs.length > 0 && (
+            <div className="os-card-sage p-6">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-2">
+                  <Heart size={16} className="text-ink" />
+                  <h2 className="text-[15px] font-semibold text-ink">Recent Rhythm</h2>
+                </div>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-2xl font-semibold text-ink tabular-nums">
+                    {averageLifeScore}%
+                  </span>
+                  <span className="text-xs text-ink-muted">avg</span>
+                </div>
               </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium font-sans">Sleep (Hrs)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={sleepHours}
-                  onChange={(e) => setSleepHours(e.target.value)}
-                  placeholder="e.g. 7"
-                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2.5 px-3 text-neutral-800 dark:text-white text-xs font-semibold outline-none focus:border-neutral-450 shadow-xs"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Logged Solah</label>
-                <select
-                  value={prayersCount}
-                  onChange={(e) => setPrayersCount(e.target.value)}
-                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-neutral-800 dark:text-white rounded-xl py-2.5 px-3 focus:border-neutral-450 outline-none font-sans cursor-pointer text-xs font-semibold shadow-xs"
-                >
-                  <option value="5">5 (Strict Cong.)</option>
-                  <option value="4">4 / 5 prayers</option>
-                  <option value="3">3 / 5 prayers</option>
-                  <option value="2">2 / 5 prayers</option>
-                  <option value="1">1 / 5 prayers</option>
-                  <option value="0">0 (Missed Day)</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-[9px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wide font-medium">Quran (Pages)</label>
-                <input
-                  type="number"
-                  value={quranPages}
-                  onChange={(e) => setQuranPages(e.target.value)}
-                  placeholder="e.g. 10"
-                  className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2.5 px-3 text-neutral-800 dark:text-white text-xs font-semibold outline-none focus:border-neutral-455 shadow-xs"
-                />
-              </div>
-            </div>
-
-            {/* Gym checkbox toggle */}
-            <div className="flex items-center justify-between bg-neutral-50 dark:bg-neutral-950/20 border border-neutral-150 dark:border-neutral-850 rounded-2xl p-4 shadow-xs">
-              <span className="font-mono text-[9px] text-neutral-405 dark:text-neutral-500 uppercase tracking-wider font-bold">Gym Workout Met</span>
-              <button
-                type="button"
-                onClick={() => setGym(!gym)}
-                className={`w-11 h-6 rounded-full p-1 transition-colors outline-none cursor-pointer shrink-0 ${gym ? "bg-emerald-500" : "bg-neutral-300 dark:bg-neutral-800"}`}
-              >
-                <div className={`w-4 h-4 rounded-full bg-white transition-all shadow-xs ${gym ? "translate-x-5" : "translate-x-0"}`} />
-              </button>
-            </div>
-
-            {/* Productivity slider */}
-            <div className="space-y-2">
-              <div className="flex justify-between text-[9px] font-mono uppercase text-neutral-450 dark:text-neutral-500 tracking-wider font-semibold">
-                <span>Productivity Index</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold">{productivityScore}/100</span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={productivityScore}
-                onChange={(e) => setProductivityScore(e.target.value)}
-                className="w-full accent-neutral-805 dark:accent-neutral-500 bg-neutral-100 dark:bg-neutral-800 h-1.5 rounded-lg outline-none cursor-pointer"
-              />
-            </div>
-
-            {/* Common Habits selection checklist */}
-            <div className="space-y-2">
-              <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Specific Rituals Met</label>
-              <div className="flex flex-wrap gap-1.5">
-                {COMMON_HABITS.map((habit) => {
-                  const isChecked = customHabits.includes(habit);
+              <div className="flex items-end justify-between gap-2.5 sm:gap-4 h-36 px-1">
+                {chartLogs.map((entry) => {
+                  const pct = Math.max(4, Math.min(100, entry.lifeScore || 0));
+                  const label = new Date(`${entry.date}T00:00:00`).toLocaleDateString(undefined, {
+                    weekday: "short",
+                  });
                   return (
                     <button
-                      key={habit}
+                      key={entry.id}
                       type="button"
-                      onClick={() => toggleFormHabit(habit)}
-                      className={`text-[9px] font-sans font-semibold py-1 px-2.5 rounded-lg border transition-all cursor-pointer ${
-                        isChecked 
-                          ? "bg-emerald-50 dark:bg-emerald-950/15 border-emerald-150 dark:border-emerald-950/30 text-emerald-600 dark:text-emerald-400 font-bold" 
-                          : "bg-white dark:bg-neutral-950 border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:border-neutral-400 dark:hover:border-neutral-600"
-                      }`}
+                      onClick={() => populateFields(entry)}
+                      className="flex-1 flex flex-col items-center gap-2 h-full group cursor-pointer"
+                      title={`${entry.date}: ${entry.lifeScore}%`}
                     >
-                      {habit}
+                      <div className="w-full max-w-[26px] flex-1 bg-track rounded-full overflow-hidden flex items-end">
+                        <div
+                          className="w-full bg-ink rounded-full transition-all duration-500 group-hover:opacity-80"
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[11px] font-medium text-ink-secondary">{label}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
+          )}
 
-            {/* Add Custom Habit */}
-            <div className="space-y-1.5 pt-1">
-              <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Attach custom habit tag</label>
-              <div className="flex gap-2 font-sans">
+          {/* Active Today Snapshot */}
+          {activeLog && (
+            <div className="os-card-white p-6">
+              <div className="flex items-center justify-between mb-5">
+                <div>
+                  <h2 className="text-[17px] font-semibold text-ink">Latest Daily Snapshot</h2>
+                  <p className="text-xs text-ink-muted mt-0.5 tabular-nums">{activeLog.date}</p>
+                </div>
+                <span className="text-sm font-semibold text-ink bg-sage-soft px-3.5 py-1.5 rounded-full tabular-nums">
+                  {activeLog.lifeScore}% score
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="os-card-sage-soft p-4">
+                  <span className="text-xs text-ink-secondary block">Study Focus</span>
+                  <span className="text-base font-semibold text-ink mt-1 block tabular-nums">
+                    {activeLog.studyHours} hrs
+                  </span>
+                </div>
+                <div className="os-card-sage-soft p-4">
+                  <span className="text-xs text-ink-secondary block">Gym Workout</span>
+                  <span className="text-base font-semibold text-ink mt-1 flex items-center gap-1.5">
+                    <Dumbbell size={15} className={activeLog.gym ? "text-positive" : "text-ink-muted"} />
+                    {activeLog.gym ? "Completed" : "Rest Day"}
+                  </span>
+                </div>
+                <div className="os-card-sage-soft p-4">
+                  <span className="text-xs text-ink-secondary block">Sleep Pattern</span>
+                  <span className="text-base font-semibold text-ink mt-1 flex items-center gap-1.5 tabular-nums">
+                    <Moon size={15} className="text-ink-secondary" />
+                    {activeLog.sleepHours} hrs
+                  </span>
+                </div>
+                <div className="os-card-sage-soft p-4">
+                  <span className="text-xs text-ink-secondary block">Solah Prayers</span>
+                  <span className="text-base font-semibold text-ink mt-1 block tabular-nums">
+                    {activeLog.prayersCount} / 5
+                  </span>
+                </div>
+                <div className="os-card-sage-soft p-4">
+                  <span className="text-xs text-ink-secondary block">Quran Pages</span>
+                  <span className="text-base font-semibold text-ink mt-1 block tabular-nums">
+                    {activeLog.quranPages} pages
+                  </span>
+                </div>
+                <div className="os-card-sage-soft p-4">
+                  <span className="text-xs text-ink-secondary block">Productivity</span>
+                  <span className="text-base font-semibold text-ink mt-1 block tabular-nums">
+                    {activeLog.productivityScore} / 100
+                  </span>
+                </div>
+              </div>
+
+              {activeLog.dailyHabits && activeLog.dailyHabits.length > 0 && (
+                <div className="mt-5 pt-4 border-t border-divider">
+                  <span className="text-xs font-medium text-ink-secondary block mb-2.5">
+                    Logged Rituals
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {activeLog.dailyHabits.map((habit, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-ink bg-sage-soft px-3 py-1.5 rounded-full"
+                      >
+                        <CheckCircle2 size={13} className="text-positive" />
+                        {habit}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Historic Logs */}
+          <div className="os-card-white p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[17px] font-semibold text-ink">Historic Logs</h2>
+                <span className="text-xs font-semibold bg-ink text-card px-2 py-0.5 rounded-full tabular-nums">
+                  {logs.length}
+                </span>
+              </div>
+              <Calendar size={16} className="text-ink-muted" />
+            </div>
+
+            {logs.length === 0 ? (
+              <div className="py-12 text-center text-sm text-ink-muted">
+                No daily habit snapshots stored yet. Log your first day on the right.
+              </div>
+            ) : (
+              <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1 custom-scrollbar">
+                {logs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="os-row-sage px-4 py-3.5 flex items-center justify-between gap-3 group"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-ink tabular-nums">
+                          {log.date}
+                        </span>
+                        <span
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                            log.lifeScore >= 80
+                              ? "bg-positive-bg text-positive"
+                              : log.lifeScore >= 50
+                              ? "bg-card text-ink-secondary"
+                              : "bg-warning-bg text-warning"
+                          }`}
+                        >
+                          {log.lifeScore}%
+                        </span>
+                      </div>
+                      <p className="text-xs text-ink-secondary mt-0.5 truncate tabular-nums">
+                        Prayers {log.prayersCount}/5 · Study {log.studyHours}h · Sleep{" "}
+                        {log.sleepHours}h · Quran {log.quranPages}p
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => populateFields(log)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-ink bg-card hover:bg-sage px-2.5 py-1.5 rounded-xl transition-colors cursor-pointer"
+                        title="Load into form"
+                      >
+                        <RotateCcw size={12} />
+                        <span className="hidden sm:inline">Restore</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteLog(log.id)}
+                        className="p-1.5 text-ink-muted hover:text-negative hover:bg-negative-bg rounded-xl transition-colors cursor-pointer"
+                        title="Delete log"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Form Card */}
+        <div>
+          <div className="os-card-white p-6 lg:sticky lg:top-6">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-[17px] font-semibold text-ink">Log Daily Habits</h2>
+              <Sliders size={16} className="text-ink-muted" />
+            </div>
+
+            <form onSubmit={handleSaveLog} className="space-y-4 text-sm">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-ink-secondary">Date</label>
                 <input
-                  type="text"
-                  value={habitText}
-                  onChange={(e) => setHabitText(e.target.value)}
-                  placeholder="e.g. Deep Meditation"
-                  className="flex-1 bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl py-2 px-3 text-neutral-800 dark:text-white placeholder-neutral-400 outline-none text-xs font-semibold shadow-xs"
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="os-input w-full py-2.5 px-3.5 text-sm font-medium tabular-nums"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-ink-secondary">
+                    Study (hrs)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={studyHours}
+                    onChange={(e) => setStudyHours(e.target.value)}
+                    placeholder="4.5"
+                    className="os-input w-full py-2.5 px-3 text-sm font-medium tabular-nums"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-ink-secondary">
+                    Sleep (hrs)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={sleepHours}
+                    onChange={(e) => setSleepHours(e.target.value)}
+                    placeholder="7.5"
+                    className="os-input w-full py-2.5 px-3 text-sm font-medium tabular-nums"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-ink-secondary">
+                    Solah Prayers
+                  </label>
+                  <select
+                    value={prayersCount}
+                    onChange={(e) => setPrayersCount(e.target.value)}
+                    className="os-input w-full py-2.5 px-3 text-sm font-medium cursor-pointer"
+                  >
+                    <option value="5">5 / 5 prayers</option>
+                    <option value="4">4 / 5 prayers</option>
+                    <option value="3">3 / 5 prayers</option>
+                    <option value="2">2 / 5 prayers</option>
+                    <option value="1">1 / 5 prayers</option>
+                    <option value="0">0 / 5 prayers</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-ink-secondary">
+                    Quran (pages)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={quranPages}
+                    onChange={(e) => setQuranPages(e.target.value)}
+                    placeholder="10"
+                    className="os-input w-full py-2.5 px-3 text-sm font-medium tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {/* Gym toggle */}
+              <div className="flex items-center justify-between bg-input rounded-2xl px-4 py-3">
+                <span className="text-xs font-medium text-ink flex items-center gap-2">
+                  <Dumbbell size={14} />
+                  Gym Workout Completed
+                </span>
                 <button
                   type="button"
-                  onClick={addCustomHabitText}
-                  className="bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-800 dark:hover:bg-neutral-750 border border-transparent p-2.5 rounded-xl text-white font-bold cursor-pointer shrink-0 transition-colors shadow-xs"
+                  role="switch"
+                  aria-checked={gym}
+                  onClick={() => setGym(!gym)}
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 ${
+                    gym ? "bg-ink" : "bg-track"
+                  }`}
                 >
-                  <Plus size={14} />
+                  <div
+                    className={`w-5 h-5 rounded-full bg-card transition-transform ${
+                      gym ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
                 </button>
               </div>
-            </div>
 
-            {/* Form calculated review info */}
-            <div className="bg-neutral-50 dark:bg-neutral-950/10 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850 text-[10px] font-mono text-neutral-450 dark:text-neutral-500">
-              Expected dynamic score yielded will equal{" "}
-              <strong className="text-emerald-600 dark:text-emerald-400 font-bold">
-                {computeDailyLifeScore({
-                  studyHours: parseFloat(studyHours) || 0,
-                  gym,
-                  sleepHours: parseFloat(sleepHours) || 0,
-                  prayersCount: parseInt(prayersCount) || 0,
-                  quranPages: parseInt(quranPages) || 0,
-                  productivityScore: parseInt(productivityScore) || 0,
-                })}%
-              </strong>
-            </div>
+              {/* Productivity slider */}
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs font-medium">
+                  <span className="text-ink-secondary">Productivity Index</span>
+                  <span className="text-ink font-semibold tabular-nums">
+                    {productivityScore}/100
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={productivityScore}
+                  onChange={(e) => setProductivityScore(e.target.value)}
+                  className="w-full accent-ink bg-track h-1.5 rounded-full cursor-pointer"
+                />
+              </div>
 
-            <button
-              type="submit"
-              className="w-full bg-neutral-900 hover:bg-neutral-800 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white font-semibold py-3 px-4 rounded-xl text-center uppercase tracking-wider block shadow-sm cursor-pointer transition-all mt-6 border border-transparent dark:border-neutral-700/50"
-            >
-              Document Core Habits
-            </button>
-          </form>
+              {/* Ritual chips */}
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-ink-secondary">
+                  Daily Rituals
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {COMMON_HABITS.map((habit) => {
+                    const checked = customHabits.includes(habit);
+                    return (
+                      <button
+                        key={habit}
+                        type="button"
+                        onClick={() => toggleFormHabit(habit)}
+                        className={`text-xs font-medium py-1.5 px-2.5 rounded-xl transition-colors cursor-pointer ${
+                          checked
+                            ? "bg-ink text-card"
+                            : "bg-input text-ink-secondary hover:bg-sage"
+                        }`}
+                      >
+                        {habit}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Extra custom habit tag */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-ink-secondary">
+                  Add Custom Habit
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={habitText}
+                    onChange={(e) => setHabitText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCustomHabitText();
+                      }
+                    }}
+                    placeholder="e.g. Evening Walk"
+                    className="os-input flex-1 py-2 px-3 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={addCustomHabitText}
+                    className="os-btn-primary px-3 py-2 flex items-center justify-center cursor-pointer"
+                    title="Add habit"
+                  >
+                    <Plus size={16} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Preview calculated score */}
+              <div className="os-card-sage-soft px-4 py-3 flex items-center justify-between text-xs">
+                <span className="text-ink-secondary font-medium">Expected Score</span>
+                <span className="text-base font-semibold text-ink tabular-nums">
+                  {expectedScore}%
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                className="os-btn-primary w-full py-3 px-4 text-sm font-semibold cursor-pointer"
+              >
+                Save Daily Habits
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     </div>

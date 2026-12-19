@@ -4,29 +4,20 @@
  */
 
 import React, { useState } from "react";
-import { 
-  PlusCircle, 
-  Trash2, 
-  Edit3, 
-  DollarSign, 
-  Calendar, 
-  Tag as TagIcon, 
-  FileText, 
-  TrendingUp, 
-  TrendingDown, 
-  Coins, 
-  Filter, 
-  ArrowUpRight, 
-  ArrowDownRight, 
+import {
+  Plus,
+  Trash2,
+  Edit3,
+  Calendar,
+  ArrowUpRight,
+  ArrowDownRight,
   RotateCcw,
-  CheckCircle,
-  HelpCircle,
+  CheckCircle2,
   Search,
-  BookOpen
+  Coins,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { db, handleFirestoreError, OperationType } from "../firebase";
-import { doc, setDoc, deleteDoc } from "firebase/firestore";
+import { saveCollectionItem, deleteCollectionItem } from "../services/localStore";
 import { useCurrency } from "../context/CurrencyContext";
 import { convertAmount } from "../utils/currency";
 import { FinancialTransaction } from "../types";
@@ -36,7 +27,7 @@ export interface LocalFinanceEntry {
   amount: number;
   type: "income" | "expense";
   category: string;
-  description: string; // custom title or source
+  description: string;
   date: string;
   notes: string;
   currencySymbol: string;
@@ -44,7 +35,18 @@ export interface LocalFinanceEntry {
 }
 
 const POPULAR_CATEGORIES = [
-  "Food", "Hosting", "Domain", "Travel", "Personal", "Business", "Client Payment", "Software SaaS", "Office Utilities", "Health", "Hardware", "Freelancing"
+  "Food",
+  "Hosting",
+  "Domain",
+  "Travel",
+  "Personal",
+  "Business",
+  "Client Payment",
+  "Software SaaS",
+  "Office Utilities",
+  "Health",
+  "Hardware",
+  "Freelancing",
 ];
 
 const CURRENCY_OPTIONS = [
@@ -52,7 +54,7 @@ const CURRENCY_OPTIONS = [
   { symbol: "$", label: "USD ($)" },
   { symbol: "€", label: "EUR (€)" },
   { symbol: "£", label: "GBP (£)" },
-  { symbol: "₹", label: "INR (₹)" }
+  { symbol: "₹", label: "INR (₹)" },
 ];
 
 const currencySymbolToCode: Record<string, string> = {
@@ -60,30 +62,26 @@ const currencySymbolToCode: Record<string, string> = {
   "$": "USD",
   "€": "EUR",
   "£": "GBP",
-  "₹": "INR"
+  "₹": "INR",
 };
 
 const currencyCodeToSymbol: Record<string, string> = {
-  "BDT": "৳",
-  "USD": "$",
-  "EUR": "€",
-  "GBP": "£",
-  "INR": "₹"
+  BDT: "৳",
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+  INR: "₹",
 };
 
 interface FinanceManagerProps {
-  userId: string;
   transactions: FinancialTransaction[];
 }
 
-export default function FinanceManager({ userId, transactions }: FinanceManagerProps) {
+export default function FinanceManager({ transactions }: FinanceManagerProps) {
   const { rates, primaryCurrency } = useCurrency();
-  const [isFormOpen, setIsFormOpen] = useState(false);
-
   const [editingEntry, setEditingEntry] = useState<LocalFinanceEntry | null>(null);
 
-  // Map the centralized, real-time firestore transactions to LocalFinanceEntry structure
-  const entries: LocalFinanceEntry[] = (transactions || []).map(t => ({
+  const entries: LocalFinanceEntry[] = (transactions || []).map((t) => ({
     id: t.id,
     amount: t.originalAmount ?? t.amount,
     type: t.type,
@@ -92,10 +90,9 @@ export default function FinanceManager({ userId, transactions }: FinanceManagerP
     date: t.date,
     notes: t.notes || "",
     currencySymbol: currencyCodeToSymbol[t.originalCurrency || "USD"] || "$",
-    createdAt: t.createdAt
+    createdAt: t.createdAt,
   }));
 
-  // Form parameters
   const [amount, setAmount] = useState("");
   const [type, setType] = useState<"income" | "expense">("expense");
   const [category, setCategory] = useState("");
@@ -104,18 +101,15 @@ export default function FinanceManager({ userId, transactions }: FinanceManagerP
   const [notes, setNotes] = useState("");
   const [currencySymbol, setCurrencySymbol] = useState("৳");
 
-  // Filter & Search parameters
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [typeFilter, setTypeFilter] = useState("All");
-
-  // Success indicator for user actions
   const [actionDone, setActionDone] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  // Triggers action success bubble
   const triggerSuccess = (msg: string) => {
     setActionDone(msg);
-    setTimeout(() => setActionDone(null), 3050);
+    setTimeout(() => setActionDone(null), 2800);
   };
 
   const resetForm = () => {
@@ -126,11 +120,7 @@ export default function FinanceManager({ userId, transactions }: FinanceManagerP
     setDate(new Date().toISOString().split("T")[0]);
     setNotes("");
     setEditingEntry(null);
-  };
-
-  const handleOpenAddForm = () => {
-    resetForm();
-    setIsFormOpen(true);
+    setFormError(null);
   };
 
   const handleEditClick = (entry: LocalFinanceEntry) => {
@@ -142,585 +132,421 @@ export default function FinanceManager({ userId, transactions }: FinanceManagerP
     setDate(entry.date);
     setNotes(entry.notes || "");
     setCurrencySymbol(entry.currencySymbol || "৳");
-    setIsFormOpen(true);
+    setFormError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleDeleteClick = async (id: string) => {
-    if (window.confirm("Are you sure you want to delete this entry?")) {
-      try {
-        await deleteDoc(doc(db, "users", userId, "transactions", id));
-        triggerSuccess("Entry deleted successfully");
-      } catch (err: any) {
-        console.error(err);
-        handleFirestoreError(err, OperationType.DELETE, `users/${userId}/transactions/${id}`);
-      }
-    }
+  const handleDeleteClick = (id: string) => {
+    if (!window.confirm("Delete this entry?")) return;
+    deleteCollectionItem("transactions", id);
+    triggerSuccess("Entry deleted");
   };
 
-  const handleFormSubmit = async (e: React.FormEvent) => {
+  const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const numAmount = parseFloat(amount);
     if (isNaN(numAmount) || numAmount <= 0) {
-      alert("Please enter a valid amount greater than 0.");
+      setFormError("Enter a valid amount greater than 0.");
       return;
     }
     if (!category.trim()) {
-      alert("Please provide a category.");
+      setFormError("Please enter a category.");
       return;
     }
     if (!description.trim()) {
-      alert("Please specify a description/title.");
+      setFormError("Please enter a title or description.");
       return;
     }
 
     const currencyCode = currencySymbolToCode[currencySymbol] || "BDT";
     const convertedAmount = convertAmount(numAmount, currencyCode, primaryCurrency, rates);
 
-    if (editingEntry) {
-      // Edit mode
-      const txId = editingEntry.id;
-      const docRef = doc(db, "users", userId, "transactions", txId);
+    const txId = editingEntry
+      ? editingEntry.id
+      : "tx_" + Date.now().toString(36) + Math.random().toString(36).substring(2, 5);
 
-      const updatedTx: FinancialTransaction = {
-        id: txId,
-        amount: convertedAmount,
-        originalAmount: numAmount,
-        originalCurrency: currencyCode,
-        type,
-        category: category.trim(),
-        notes: notes.trim(),
-        description: description.trim(),
-        date,
-        tags: [],
-        createdAt: editingEntry.createdAt || new Date().toISOString()
-      };
+    const payload: FinancialTransaction = {
+      id: txId,
+      amount: convertedAmount,
+      originalAmount: numAmount,
+      originalCurrency: currencyCode,
+      type,
+      category: category.trim(),
+      notes: notes.trim(),
+      description: description.trim(),
+      date,
+      tags: [],
+      createdAt: editingEntry?.createdAt || new Date().toISOString(),
+    };
 
-      try {
-        await setDoc(docRef, updatedTx);
-        triggerSuccess("Entry updated successfully");
-      } catch (err: any) {
-        console.error(err);
-        handleFirestoreError(err, OperationType.WRITE, `users/${userId}/transactions/${txId}`);
-      }
-    } else {
-      // Create mode
-      const id = "tx_" + Date.now().toString(36) + Math.random().toString(36).substring(2, 5);
-      const docRef = doc(db, "users", userId, "transactions", id);
-
-      const newTx: FinancialTransaction = {
-        id,
-        amount: convertedAmount,
-        originalAmount: numAmount,
-        originalCurrency: currencyCode,
-        type,
-        category: category.trim(),
-        notes: notes.trim(),
-        description: description.trim(),
-        date,
-        tags: [],
-        createdAt: new Date().toISOString()
-      };
-
-      try {
-        await setDoc(docRef, newTx);
-        triggerSuccess("New transaction logged!");
-      } catch (err: any) {
-        console.error(err);
-        handleFirestoreError(err, OperationType.WRITE, `users/${userId}/transactions/${id}`);
-      }
-    }
-
-    setIsFormOpen(false);
+    saveCollectionItem("transactions", payload);
+    triggerSuccess(editingEntry ? "Entry updated" : "Transaction saved");
     resetForm();
   };
 
-  // Category list selector choices
-  const existingCategoriesInDb = Array.from(new Set(entries.map(e => e.category).filter(Boolean)));
-  const allSuggestedCategories = Array.from(new Set([...POPULAR_CATEGORIES, ...existingCategoriesInDb]));
+  const existingCategories = Array.from(new Set(entries.map((e) => e.category).filter(Boolean)));
+  const allSuggestedCategories = Array.from(new Set([...POPULAR_CATEGORIES, ...existingCategories]));
 
-  // Totals calculations
-  const totalIncome = entries
-    .filter(e => e.type === "income")
-    .reduce((sum, e) => sum + e.amount, 0);
-
-  const totalExpense = entries
-    .filter(e => e.type === "expense")
-    .reduce((sum, e) => sum + e.amount, 0);
-
+  const totalIncome = entries.filter((e) => e.type === "income").reduce((s, e) => s + e.amount, 0);
+  const totalExpense = entries.filter((e) => e.type === "expense").reduce((s, e) => s + e.amount, 0);
   const balance = totalIncome - totalExpense;
 
-  // Filter logic
-  const filteredEntries = entries.filter(e => {
-    const matchesSearch = 
-      e.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.notes.toLowerCase().includes(searchQuery.toLowerCase());
-    
+  const filteredEntries = entries.filter((e) => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch =
+      e.description.toLowerCase().includes(q) ||
+      e.category.toLowerCase().includes(q) ||
+      e.notes.toLowerCase().includes(q);
     const matchesCategory = categoryFilter === "All" || e.category === categoryFilter;
     const matchesType = typeFilter === "All" || e.type === typeFilter;
-
     return matchesSearch && matchesCategory && matchesType;
   });
 
   return (
-    <div className="space-y-8 text-neutral-800 dark:text-neutral-200 font-sans text-left max-w-5xl mx-auto pb-12 animate-fade-in">
-      
-      {/* Visual Header */}
-      <div className="bg-white dark:bg-neutral-900 rounded-3xl p-6 md:p-8 border border-neutral-150 dark:border-neutral-850 shadow-[0_4px_12px_rgb(0,0,0,0.01)] flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/15 border border-orange-100 dark:border-orange-950/30 flex items-center justify-center text-orange-500">
-              <Coins size={16} />
-            </div>
-            <h2 className="text-lg font-bold text-neutral-900 dark:text-white font-sans tracking-tight">Finance Director</h2>
-          </div>
-          <p className="text-xs text-neutral-400 dark:text-neutral-500 font-sans max-w-xl">
-            A secure localized transaction framework. Write custom categories, log any custom currency metrics, and archive hosting, domain, study, or client flows securely via browser storage.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleOpenAddForm}
-            id="open-add-transaction-btn"
-            className="px-4 py-2.5 bg-neutral-900 hover:bg-neutral-850 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer shadow-xs border border-transparent dark:border-neutral-700/50"
-          >
-            <PlusCircle size={14} />
-            <span>Record Transaction</span>
-          </button>
-        </div>
+    <div className="space-y-6 text-ink pb-4">
+      <div>
+        <h1 className="text-[30px] sm:text-[36px] font-medium tracking-[-0.03em] leading-tight text-ink">
+          Finance Manager
+        </h1>
+        <p className="text-[14px] text-ink-secondary mt-1">
+          Create, edit, search, and categorize income and expenses across currencies.
+        </p>
       </div>
 
-      {/* Success Notification Alert */}
       <AnimatePresence>
         {actionDone && (
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="p-4 bg-emerald-50 dark:bg-emerald-950/15 border border-emerald-100 dark:border-emerald-950/30 rounded-2xl text-xs text-emerald-800 dark:text-emerald-400 flex items-center gap-2.5 font-semibold"
+            exit={{ opacity: 0, y: -8 }}
+            className="p-4 rounded-[20px] bg-positive-bg text-positive text-[13px] font-medium flex items-center gap-2.5"
           >
-            <CheckCircle size={14} className="text-emerald-505 shrink-0" />
+            <CheckCircle2 size={16} />
             <span>{actionDone}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Dynamic Summary Panels - Matches Mockup Style */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        
-        {/* Balance Card */}
-        <div className="bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-neutral-150 dark:border-neutral-850 shadow-[0_4px_12px_rgb(0,0,0,0.01)] flex flex-col justify-between relative overflow-hidden h-36">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest font-sans">Available Pool Balance</span>
-            <span className={`text-[9px] px-2 py-0.5 rounded-md font-mono font-bold uppercase ${balance >= 0 ? "bg-emerald-50 dark:bg-emerald-950/15 text-emerald-700 dark:text-emerald-400 border border-emerald-100/50 dark:border-emerald-950/30" : "bg-rose-50 dark:bg-rose-950/15 text-rose-700 dark:text-rose-400 border border-rose-100/50 dark:border-rose-950/30"}`}>
-              {balance >= 0 ? "Surplus" : "Deficit"}
-            </span>
+      {/* Summary Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="os-card-white p-5 flex flex-col justify-between min-h-[126px]">
+          <div className="flex items-center justify-between text-[13px] font-medium text-ink-secondary">
+            <span>Pool Balance</span>
+            <Coins size={16} className="text-ink" />
           </div>
-          <div className="mt-2">
-            <span className={`text-3xl font-bold block tracking-tight font-sans ${balance >= 0 ? "text-neutral-905 dark:text-white" : "text-rose-600 dark:text-rose-400"}`}>
-              {currencySymbol}{balance.toLocaleString()}
-            </span>
-            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 block mt-1 font-sans">Net operational portfolio reserves ({currencySymbol})</span>
-          </div>
-          <div className="absolute right-[-15px] bottom-[-15px] opacity-[0.03] text-neutral-900 dark:text-white pointer-events-none">
-            <Coins size={120} />
+          <div
+            className={`text-[28px] font-medium tracking-[-0.03em] tabular-nums mt-4 ${
+              balance >= 0 ? "text-ink" : "text-negative"
+            }`}
+          >
+            {currencySymbol}
+            {balance.toLocaleString()}
           </div>
         </div>
 
-        {/* Total Income Card */}
-        <div className="bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-neutral-150 dark:border-neutral-850 shadow-[0_4px_12px_rgb(0,0,0,0.01)] flex flex-col justify-between h-36">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest font-sans">Total Incomes</span>
-            <div className="w-6 h-6 rounded-lg bg-emerald-55 dark:bg-emerald-950/15 flex items-center justify-center text-emerald-600 dark:text-emerald-450 border border-emerald-100 dark:border-emerald-950/30">
-              <ArrowUpRight size={13} />
-            </div>
+        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[126px]">
+          <div className="flex items-center justify-between text-[13px] font-medium text-ink-secondary">
+            <span>Total Income</span>
+            <ArrowUpRight size={16} className="text-positive" />
           </div>
-          <div className="mt-2">
-            <span className="text-3xl font-bold text-emerald-600 dark:text-emerald-400 block tracking-tight font-sans">
-              {currencySymbol}{totalIncome.toLocaleString()}
-            </span>
-            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 block mt-1 font-sans">Manually archived positive cash inflows</span>
+          <div className="text-[28px] font-medium tracking-[-0.03em] text-positive tabular-nums mt-4">
+            {currencySymbol}
+            {totalIncome.toLocaleString()}
           </div>
         </div>
 
-        {/* Total Expenses Card */}
-        <div className="bg-white dark:bg-neutral-900 rounded-3xl p-6 border border-neutral-150 dark:border-neutral-850 shadow-[0_4px_12px_rgb(0,0,0,0.01)] flex flex-col justify-between h-36">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest font-sans">Total Expenses</span>
-            <div className="w-6 h-6 rounded-lg bg-rose-50 dark:bg-rose-950/15 flex items-center justify-center text-rose-600 dark:text-rose-450 border border-rose-100 dark:border-rose-950/30">
-              <ArrowDownRight size={13} />
-            </div>
+        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[126px]">
+          <div className="flex items-center justify-between text-[13px] font-medium text-ink-secondary">
+            <span>Total Expenses</span>
+            <ArrowDownRight size={16} className="text-negative" />
           </div>
-          <div className="mt-2">
-            <span className="text-3xl font-bold text-rose-650 dark:text-rose-400 block tracking-tight font-sans">
-              {currencySymbol}{totalExpense.toLocaleString()}
-            </span>
-            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 block mt-1 font-sans">Recorded outflows (hosting, domains, etc.)</span>
+          <div className="text-[28px] font-medium tracking-[-0.03em] text-negative tabular-nums mt-4">
+            {currencySymbol}
+            {totalExpense.toLocaleString()}
           </div>
         </div>
-
       </div>
 
-      {/* Primary Workspace Grid containing Form / Suggested Chooser alongside History list */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-
-        {/* Form panel or helper card depending on form opening status */}
-        <div className="lg:col-span-5 space-y-6">
-          
-          {/* Record Transaction Form (Saves to LocalStorage) */}
-          <div className="bg-white dark:bg-neutral-900 rounded-3xl border border-neutral-150 dark:border-neutral-850 shadow-[0_4px_12px_rgb(0,0,0,0.01)] overflow-hidden text-left">
-            <div className="p-5 border-b border-neutral-100 dark:border-neutral-850 bg-neutral-50/60 dark:bg-neutral-950/10 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Coins size={14} className="text-neutral-400" />
-                <h3 className="text-[10px] font-mono uppercase tracking-widest font-bold text-neutral-405 dark:text-neutral-500">
-                  {editingEntry ? "Modify Parameters" : "Log New Cash Movement"}
-                </h3>
-              </div>
-              {editingEntry && (
-                <button 
-                  onClick={resetForm}
-                  className="text-neutral-400 hover:text-neutral-600 dark:text-neutral-500 dark:hover:text-neutral-300 text-[10px] font-mono flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw size={10} /> Cancel Edit
-                </button>
-              )}
-            </div>
-
-            <form onSubmit={handleFormSubmit} className="p-5 md:p-6 space-y-4 text-xs font-sans">
-              
-              {/* Type Switcher */}
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Transaction Direction</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setType("expense")}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      type === "expense"
-                        ? "bg-rose-50 dark:bg-rose-950/15 border-rose-200 dark:border-rose-950/30 text-rose-700 dark:text-rose-400 shadow-xs"
-                        : "bg-white dark:bg-neutral-950 border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:bg-neutral-50"
-                    }`}
-                  >
-                    <TrendingDown size={14} />
-                    Expense Outflow
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setType("income")}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      type === "income"
-                        ? "bg-emerald-50 dark:bg-emerald-950/15 border-emerald-200 dark:border-emerald-950/30 text-emerald-700 dark:text-emerald-400 shadow-xs"
-                        : "bg-white dark:bg-neutral-950 border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:bg-neutral-50"
-                    }`}
-                  >
-                    <TrendingUp size={14} />
-                    Income Inflow
-                  </button>
-                </div>
-              </div>
-
-              {/* Amount and Currency */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-1 space-y-1.5">
-                  <label className="text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Currency</label>
-                  <select
-                    value={currencySymbol}
-                    onChange={(e) => setCurrencySymbol(e.target.value)}
-                    className="w-full bg-white dark:bg-neutral-955 border border-neutral-200 dark:border-neutral-800 rounded-xl px-2.5 py-2.5 text-xs font-sans focus:border-neutral-450 outline-none font-semibold cursor-pointer shadow-xs"
-                  >
-                    {CURRENCY_OPTIONS.map(opt => (
-                      <option key={opt.symbol} value={opt.symbol}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="col-span-2 space-y-1.5">
-                  <label className="text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Amount</label>
-                  <input
-                    type="number"
-                    step="any"
-                    required
-                    placeholder="e.g. 500"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    className="w-full bg-white dark:bg-neutral-955 border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs font-sans focus:border-neutral-450 outline-none font-bold text-neutral-900 dark:text-white shadow-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Description / Title / Source */}
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">
-                  {type === "expense" ? "Product Title / Outflow Description" : "Income Source / Title"}
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder={type === "expense" ? "MacBook Pro, server hosting, etc." : "Website project payout"}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full bg-white dark:bg-neutral-955 border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs font-sans focus:border-neutral-450 outline-none text-neutral-800 dark:text-white font-medium shadow-xs"
-                />
-              </div>
-
-              {/* Fully Customizable Category */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Category</label>
-                  <span className="text-[9px] text-neutral-400 dark:text-neutral-500 italic">Custom tag list</span>
-                </div>
-                <input
-                  type="text"
-                  required
-                  placeholder="Food, Hosting, Domain, Personal..."
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full bg-white dark:bg-neutral-955 border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs font-sans focus:border-neutral-450 outline-none text-neutral-800 dark:text-white font-medium shadow-xs"
-                />
-                
-                {/* Visual quick-selector pills */}
-                <div className="mt-2 space-y-1.5">
-                  <span className="text-[9px] uppercase tracking-wider text-neutral-400 dark:text-neutral-505 block font-bold font-sans">Quick Category Suggestions</span>
-                  <div className="flex flex-wrap gap-1">
-                    {allSuggestedCategories.slice(0, 10).map((catName) => (
-                      <button
-                        key={catName}
-                        type="button"
-                        onClick={() => setCategory(catName)}
-                        className={`text-[9.5px] font-sans px-2.5 py-1 rounded-lg border font-semibold transition-all cursor-pointer ${
-                          category === catName
-                            ? "bg-neutral-900 border-neutral-900 dark:bg-neutral-800 dark:border-neutral-700 text-white"
-                            : "bg-neutral-50 dark:bg-neutral-950 border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400 hover:border-neutral-400"
-                        }`}
-                      >
-                        {catName}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Date */}
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Manual Date</label>
-                <input
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full bg-white dark:bg-neutral-955 border border-neutral-200 dark:border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs font-sans focus:border-neutral-450 outline-none text-neutral-850 dark:text-white font-medium shadow-xs"
-                />
-              </div>
-
-              {/* Notes Fields */}
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">Memo Notes (Additional details)</label>
-                <textarea
-                  placeholder="Insert any transaction logs, receipt links, payment invoice records or client communication history here..."
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full bg-white dark:bg-neutral-955 border border-neutral-200 dark:border-neutral-800 rounded-xl p-3 text-xs font-sans focus:border-neutral-450 outline-none text-neutral-850 dark:text-white resize-y shadow-xs"
-                />
-              </div>
-
-              {/* Actions */}
+      {/* Main Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Form Card */}
+        <section className="lg:col-span-5 os-card-white p-5 sm:p-6">
+          <div className="flex items-center justify-between mb-5">
+            <h2 className="text-[18px] font-medium tracking-[-0.02em] text-ink">
+              {editingEntry ? "Edit Transaction" : "Log Cash Flow"}
+            </h2>
+            {editingEntry && (
               <button
-                type="submit"
-                id="submit-transaction-form-btn"
-                className="w-full py-3 bg-neutral-900 hover:bg-neutral-850 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs mt-4 border border-transparent dark:border-neutral-700/50"
+                onClick={resetForm}
+                className="text-[12px] text-ink-secondary hover:text-ink flex items-center gap-1 cursor-pointer"
               >
-                <PlusCircle size={14} />
-                <span>{editingEntry ? "Apply Log Changes" : "Save Transaction"}</span>
+                <RotateCcw size={13} />
+                Cancel
               </button>
-
-            </form>
-          </div>
-
-          {/* Quick instructions/Privacy indicator panel */}
-          <div className="bg-neutral-50 dark:bg-neutral-950/10 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850 space-y-1.5 text-left text-xs">
-            <div className="flex items-center gap-1.5">
-              <CheckCircle size={13} className="text-emerald-505" />
-              <span className="text-[9px] font-mono font-bold tracking-wider text-neutral-600 dark:text-neutral-400 uppercase">INTERCONNECTED SYSTEM ACTIVE</span>
-            </div>
-            <p className="text-[11px] text-neutral-400 dark:text-neutral-500 leading-normal font-sans">
-              All transactions logged here are stored in your secure <b>Cloud Firestore</b> database. Any changes update your Net Worth history, ledger entries, AI recommendations, and diagnostics in real time across the portal.
-            </p>
-          </div>
-
-        </div>
-
-        {/* History List Side with fully detailed entries, filters, and search */}
-        <div className="lg:col-span-7 space-y-6">
-          
-          {/* Header Filter Panel */}
-          <div className="bg-white dark:bg-neutral-900 rounded-3xl p-5 md:p-6 border border-neutral-150 dark:border-neutral-850 shadow-[0_4px_12px_rgb(0,0,0,0.01)] space-y-4 text-left">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5 text-neutral-800 dark:text-neutral-200">
-                <Filter size={15} className="text-neutral-400" />
-                <span className="text-xs font-semibold font-sans">Filter & Search Ledger</span>
-              </div>
-              <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500 font-bold bg-neutral-50 dark:bg-neutral-950/10 px-2.5 py-1 border border-neutral-150 dark:border-neutral-850 rounded-lg self-start">
-                Showing {filteredEntries.length} of {entries.length} items
-              </span>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative">
-              <Search size={14} className="absolute left-3.5 top-3 text-neutral-400" />
-              <input
-                type="text"
-                placeholder="Search ledger entries description, category, or notes..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl pl-9.5 pr-4 py-2.5 text-xs font-sans focus:outline-none focus:border-neutral-400 text-neutral-850 dark:text-white shadow-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Type Filter */}
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-mono font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 block mb-1">Log Category Direction</label>
-                <div className="grid grid-cols-3 gap-1">
-                  {["All", "expense", "income"].map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setTypeFilter(t)}
-                      className={`py-1.5 text-[10px] font-mono rounded-lg border font-semibold capitalize transition-all cursor-pointer ${
-                        typeFilter === t
-                          ? "bg-neutral-900 border-neutral-900 dark:bg-neutral-800 dark:border-neutral-700 text-white"
-                          : "bg-neutral-50 dark:bg-neutral-950 border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400 hover:border-neutral-400"
-                      }`}
-                    >
-                      {t === "expense" ? "Expenses" : t === "income" ? "Income" : "All"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Custom Category dropdown filter */}
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-mono font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 block mb-1">Custom Category Filter</label>
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-neutral-800 dark:text-white rounded-lg px-2 py-1.5 text-[10px] font-semibold cursor-pointer outline-none focus:border-neutral-400"
-                >
-                  <option value="All">All Categories</option>
-                  {existingCategoriesInDb.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Dynamic History List panels */}
-          <div className="space-y-3">
-            {filteredEntries.length === 0 ? (
-              <div className="bg-white dark:bg-neutral-900 rounded-3xl p-10 border border-neutral-150 dark:border-neutral-850 text-center space-y-4">
-                <div className="w-12 h-12 bg-neutral-50 dark:bg-neutral-950/10 border border-neutral-150 dark:border-neutral-850 rounded-full flex items-center justify-center text-neutral-400 mx-auto">
-                  <BookOpen size={20} />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-neutral-800 dark:text-white">Ledger Empty</h4>
-                  <p className="text-xs text-neutral-400 dark:text-neutral-500 max-w-xs mx-auto mt-1">
-                    No transactions matched your current selector parameters. Clear search or log a new manual transaction in the card panel.
-                  </p>
-                </div>
-                {(searchQuery || categoryFilter !== "All" || typeFilter !== "All") && (
-                  <button
-                    onClick={() => {
-                      setSearchQuery("");
-                      setCategoryFilter("All");
-                      setTypeFilter("All");
-                    }}
-                    className="text-xs text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-200 underline font-mono font-bold inline-block cursor-pointer"
-                  >
-                    Reset Filters
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3 max-h-[640px] overflow-y-auto pr-1.5 custom-scrollbar">
-                {filteredEntries.map((item) => (
-                  <motion.div
-                    key={item.id}
-                    layoutId={item.id}
-                    className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-150 dark:border-neutral-850 hover:border-neutral-300 dark:hover:border-neutral-750 transition-colors p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left"
-                  >
-                    <div className="flex gap-3 items-center">
-                      {/* Left icon with green/red indicator */}
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center border shrink-0 ${
-                        item.type === "income"
-                          ? "bg-emerald-50 dark:bg-emerald-950/15 border-emerald-100 dark:border-emerald-950/30 text-emerald-600 dark:text-emerald-400"
-                          : "bg-rose-50 dark:bg-rose-950/15 border-rose-100 dark:border-rose-950/30 text-rose-650 dark:text-rose-450"
-                      }`}>
-                        {item.type === "income" ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
-                      </div>
-
-                      {/* Main Title, Category and Notes snippet */}
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-bold text-neutral-900 dark:text-white font-sans">{item.description}</span>
-                          <span className="text-[9.5px] font-mono bg-neutral-100/80 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 px-1.5 py-0.25 text-neutral-500 dark:text-neutral-405 rounded">
-                            {item.category}
-                          </span>
-                        </div>
-                        {item.notes && (
-                          <p className="text-[11px] text-neutral-400 dark:text-neutral-500 line-clamp-1">{item.notes}</p>
-                        )}
-                        <div className="flex items-center gap-3 text-[10px] text-neutral-400 dark:text-neutral-505 font-mono">
-                          <span className="flex items-center gap-1">
-                            <Calendar size={11} />
-                            {item.date}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right side Amount and control buttons */}
-                    <div className="flex items-center justify-between sm:justify-end gap-4 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-neutral-100 dark:border-neutral-850">
-                      <div className="text-left sm:text-right">
-                        <span className={`text-sm font-bold tracking-tight block ${
-                          item.type === "income" ? "text-emerald-600 dark:text-emerald-450" : "text-rose-655 dark:text-rose-450"
-                        }`}>
-                          {item.type === "income" ? "+" : "-"}{item.currencySymbol || "৳"}{item.amount.toLocaleString()}
-                        </span>
-                        <span className="text-[9px] text-neutral-400 dark:text-neutral-505 uppercase font-mono tracking-wider">
-                          {item.type}
-                        </span>
-                      </div>
-
-                      {/* Manual operation context actions */}
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleEditClick(item)}
-                          className="w-7.5 h-7.5 bg-white dark:bg-neutral-850 hover:bg-neutral-50 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400 rounded-lg flex items-center justify-center transition-all cursor-pointer"
-                          title="Edit transaction parameters"
-                        >
-                          <Edit3 size={12} />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteClick(item.id)}
-                          className="w-7.5 h-7.5 bg-white dark:bg-neutral-850 hover:bg-red-50/10 dark:hover:bg-red-950/20 border border-neutral-200 dark:border-neutral-800 text-neutral-400 dark:text-neutral-500 hover:text-red-600 rounded-lg flex items-center justify-center transition-all cursor-pointer"
-                          title="Delete record archive"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      </div>
-                    </div>
-
-                  </motion.div>
-                ))}
-              </div>
             )}
           </div>
 
-        </div>
+          {formError && (
+            <div className="mb-4 p-3 rounded-[14px] bg-negative-bg text-negative text-[12px] font-medium">
+              {formError}
+            </div>
+          )}
 
+          <form onSubmit={handleFormSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-[16px] bg-sage-soft">
+              <button
+                type="button"
+                onClick={() => setType("expense")}
+                className={`py-2.5 rounded-[12px] text-[13px] font-medium cursor-pointer transition-all ${
+                  type === "expense" ? "bg-card text-ink font-semibold shadow-xs" : "text-ink-secondary"
+                }`}
+              >
+                Expense
+              </button>
+              <button
+                type="button"
+                onClick={() => setType("income")}
+                className={`py-2.5 rounded-[12px] text-[13px] font-medium cursor-pointer transition-all ${
+                  type === "income" ? "bg-card text-ink font-semibold shadow-xs" : "text-ink-secondary"
+                }`}
+              >
+                Income
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="col-span-1 space-y-1.5">
+                <label className="text-[12px] font-medium text-ink-secondary block">Currency</label>
+                <select
+                  value={currencySymbol}
+                  onChange={(e) => setCurrencySymbol(e.target.value)}
+                  className="os-input w-full px-2.5 py-3 text-[13px] font-medium cursor-pointer"
+                >
+                  {CURRENCY_OPTIONS.map((opt) => (
+                    <option key={opt.symbol} value={opt.symbol}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-span-2 space-y-1.5">
+                <label className="text-[12px] font-medium text-ink-secondary block">Amount</label>
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  placeholder="500"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="os-input w-full px-4 py-3 text-[15px] font-semibold tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[12px] font-medium text-ink-secondary block">
+                {type === "expense" ? "Title / Item" : "Income Source"}
+              </label>
+              <input
+                type="text"
+                required
+                placeholder={type === "expense" ? "Server hosting, lunch…" : "Client payout…"}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="os-input w-full px-3.5 py-3 text-[14px]"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-[12px] font-medium text-ink-secondary block">Category</label>
+              <input
+                type="text"
+                required
+                placeholder="Food, Hosting, Freelancing…"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="os-input w-full px-3.5 py-3 text-[14px]"
+              />
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {allSuggestedCategories.slice(0, 8).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={`px-2.5 py-1 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors ${
+                      category === cat
+                        ? "bg-nav text-white"
+                        : "bg-sage-soft text-ink-secondary hover:bg-sage-hover hover:text-ink"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[12px] font-medium text-ink-secondary block">Date</label>
+              <input
+                type="date"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="os-input w-full px-3.5 py-3 text-[14px] tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[12px] font-medium text-ink-secondary block">Memo Notes</label>
+              <textarea
+                placeholder="Receipt links, details…"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="os-input w-full px-3.5 py-2.5 text-[14px] resize-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="os-btn-primary w-full py-3.5 px-5 text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Plus size={17} />
+              <span>{editingEntry ? "Update Entry" : "Save Transaction"}</span>
+            </button>
+          </form>
+        </section>
+
+        {/* Search, Filter & List */}
+        <section className="lg:col-span-7 space-y-4">
+          <div className="os-card-sage-soft p-4 sm:p-5 space-y-3.5">
+            <div className="relative">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
+              <input
+                type="text"
+                placeholder="Search title, category, or notes…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="os-input w-full pl-10 pr-4 py-2.5 text-[14px]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-1 p-1 rounded-[14px] bg-black/5 dark:bg-white/8">
+                {["All", "expense", "income"].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTypeFilter(t)}
+                    className={`px-3 py-1.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors ${
+                      typeFilter === t ? "bg-card text-ink shadow-xs font-semibold" : "text-ink-secondary"
+                    }`}
+                  >
+                    {t === "All" ? "All" : t === "expense" ? "Expenses" : "Income"}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="os-input px-3 py-2 text-[13px] font-medium cursor-pointer"
+              >
+                <option value="All">All Categories</option>
+                {existingCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {filteredEntries.length === 0 ? (
+            <div className="os-card-sage-soft p-10 text-center space-y-3">
+              <p className="text-[15px] font-medium text-ink">No matching records</p>
+              <p className="text-[13px] text-ink-secondary">
+                Adjust your filters or add a new transaction.
+              </p>
+              {(searchQuery || categoryFilter !== "All" || typeFilter !== "All") && (
+                <button
+                  onClick={() => {
+                    setSearchQuery("");
+                    setCategoryFilter("All");
+                    setTypeFilter("All");
+                  }}
+                  className="text-[13px] font-semibold text-ink underline cursor-pointer"
+                >
+                  Reset Filters
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredEntries.map((item) => (
+                <div
+                  key={item.id}
+                  className="os-row-sage px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                        item.type === "income"
+                          ? "bg-positive-bg text-positive"
+                          : "bg-card text-ink"
+                      }`}
+                    >
+                      {item.type === "income" ? <ArrowUpRight size={17} /> : <ArrowDownRight size={17} />}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-medium text-ink truncate">{item.description}</div>
+                      <div className="text-[12px] text-ink-secondary flex items-center gap-1.5 mt-0.5 truncate">
+                        <span>{item.category}</span>
+                        <span>·</span>
+                        <Calendar size={11} />
+                        <span className="tabular-nums">{item.date}</span>
+                      </div>
+                      {item.notes && (
+                        <p className="text-[12px] text-ink-muted line-clamp-1 mt-0.5">{item.notes}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-divider shrink-0">
+                    <span
+                      className={`text-[15px] font-semibold tabular-nums ${
+                        item.type === "income" ? "text-positive" : "text-ink"
+                      }`}
+                    >
+                      {item.type === "income" ? "+" : "-"}
+                      {item.currencySymbol}
+                      {item.amount.toLocaleString()}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => handleEditClick(item)}
+                        aria-label="Edit entry"
+                        className="w-9 h-9 rounded-full bg-card flex items-center justify-center text-ink-secondary hover:text-ink transition-colors cursor-pointer"
+                      >
+                        <Edit3 size={14} />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteClick(item.id)}
+                        aria-label="Delete entry"
+                        className="w-9 h-9 rounded-full bg-card flex items-center justify-center text-ink-muted hover:text-negative transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
-
     </div>
   );
 }

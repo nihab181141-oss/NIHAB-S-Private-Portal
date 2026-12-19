@@ -4,14 +4,13 @@
  */
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { db } from "../firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { FALLBACK_RATES, convertAmount } from "../utils/currency";
+import { FALLBACK_RATES, normalizeCurrency } from "../utils/currency";
+import { getLocalProfile, saveLocalProfile, subscribeLocalProfile } from "../services/localStore";
 
 interface CurrencyContextType {
   rates: Record<string, number>;
-  primaryCurrency: string; // The baseline reporting currency: "USD", "BDT", etc.
-  inputCurrency: string;   // The baseline default input form currency: "USD", "BDT", etc.
+  primaryCurrency: string;
+  inputCurrency: string;
   loadingRates: boolean;
   setSystemCurrencies: (primary: string, input: string) => Promise<void>;
   ratesTimestamp: string | null;
@@ -20,113 +19,73 @@ interface CurrencyContextType {
 
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
 
-export function CurrencyProvider({ 
-  children, 
-  userId 
-}: { 
-  children: React.ReactNode; 
-  userId: string | undefined;
-}) {
+export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [rates, setRates] = useState<Record<string, number>>(FALLBACK_RATES);
-  const [primaryCurrency, setPrimaryCurrency] = useState("USD");
-  const [inputCurrency, setInputCurrency] = useState("USD");
+  const [primaryCurrency, setPrimaryCurrency] = useState(() => normalizeCurrency(getLocalProfile().primaryCurrency));
+  const [inputCurrency, setInputCurrency] = useState(() => normalizeCurrency(getLocalProfile().inputCurrency));
   const [loadingRates, setLoadingRates] = useState(false);
   const [ratesTimestamp, setRatesTimestamp] = useState<string | null>(null);
 
-  // Fetch exchange rates from third-party api
   const fetchLiveRates = async () => {
     setLoadingRates(true);
     try {
       const cached = localStorage.getItem("cfo_exchange_rates");
       const cacheTime = localStorage.getItem("cfo_exchange_rates_time");
-      
-      // If cached less than 1 hour, reuse
-      if (cached && cacheTime && Date.now() - parseInt(cacheTime) < 3600000) {
+
+      if (cached && cacheTime && Date.now() - parseInt(cacheTime, 10) < 3600000) {
         const parsed = JSON.parse(cached);
         setRates(parsed);
-        setRatesTimestamp(new Date(parseInt(cacheTime)).toLocaleTimeString());
+        setRatesTimestamp(new Date(parseInt(cacheTime, 10)).toLocaleTimeString());
         setLoadingRates(false);
         return;
       }
 
       const res = await fetch("https://open.er-api.com/v6/latest/USD");
-      if (!res.ok) throw new Error("API server returned error code");
+      if (!res.ok) throw new Error("Exchange rate fetch failed");
       const data = await res.json();
-      
+
       if (data && data.rates) {
         setRates(data.rates);
         localStorage.setItem("cfo_exchange_rates", JSON.stringify(data.rates));
         localStorage.setItem("cfo_exchange_rates_time", Date.now().toString());
         setRatesTimestamp(new Date().toLocaleTimeString());
       }
-    } catch (e) {
-      console.warn("Failed to fetch live exchange rates, deploying safe static fallbacks:", e);
-      // fallback rates are already initialized in state
-      setRatesTimestamp("Static Fallback Matrix");
+    } catch {
+      setRatesTimestamp("Fallback Rates");
     } finally {
       setLoadingRates(false);
     }
   };
 
-  // Sync rates on load
   useEffect(() => {
     fetchLiveRates();
+    const unsub = subscribeLocalProfile((profile) => {
+      if (profile.primaryCurrency) setPrimaryCurrency(normalizeCurrency(profile.primaryCurrency));
+      if (profile.inputCurrency) setInputCurrency(normalizeCurrency(profile.inputCurrency));
+    });
+    return () => unsub();
   }, []);
 
-  // Sync user profiles preferences on login
-  useEffect(() => {
-    if (!userId) return;
-
-    async function loadCurrencySettings() {
-      try {
-        const docRef = doc(db, "users", userId);
-        const snap = await getDoc(docRef);
-        if (snap.exists()) {
-          const data = snap.data();
-          if (data.primaryCurrency) setPrimaryCurrency(data.primaryCurrency);
-          if (data.inputCurrency) setInputCurrency(data.inputCurrency);
-        }
-      } catch (err) {
-        console.error("Failed to load user currency baseline options:", err);
-      }
-    }
-
-    loadCurrencySettings();
-  }, [userId]);
-
   const setSystemCurrencies = async (primary: string, input: string) => {
-    try {
-      setPrimaryCurrency(primary);
-      setInputCurrency(input);
-
-      if (userId) {
-        // Incrementally save to user doc
-        const docRef = doc(db, "users", userId);
-        const snap = await getDoc(docRef);
-        const currentData = snap.exists() ? snap.data() : {};
-        
-        await setDoc(docRef, {
-          ...currentData,
-          primaryCurrency: primary,
-          inputCurrency: input,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-      }
-    } catch (e) {
-      console.error("Failed to persist system currency mappings:", e);
-    }
+    const safePrimary = normalizeCurrency(primary);
+    const safeInput = normalizeCurrency(input);
+    setPrimaryCurrency(safePrimary);
+    setInputCurrency(safeInput);
+    saveLocalProfile({ primaryCurrency: safePrimary, inputCurrency: safeInput });
   };
 
   return (
-    <CurrencyContext.Provider value={{
-      rates,
-      primaryCurrency,
-      inputCurrency,
-      loadingRates,
-      setSystemCurrencies,
-      ratesTimestamp,
-      refreshRates: fetchLiveRates
-    }}>
+    <CurrencyContext.Provider
+      value={{
+        rates,
+        primaryCurrency,
+        inputCurrency,
+        loadingRates,
+        setSystemCurrencies,
+        ratesTimestamp,
+        refreshRates: fetchLiveRates,
+      }}
+    >
       {children}
     </CurrencyContext.Provider>
   );

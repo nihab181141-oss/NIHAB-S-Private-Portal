@@ -4,377 +4,383 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { db, OperationType, handleFirestoreError } from "../firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
 import { UserProfile } from "../types";
-import { Settings as SettingsIcon, ShieldCheck, DollarSign, LogOut, CheckCircle2, Sliders, RefreshCw, AlertCircle, Globe, Coins } from "lucide-react";
-import { motion } from "motion/react";
+import {
+  getLocalProfile,
+  saveLocalProfile,
+  exportLocalSnapshot,
+  clearAllLocalData,
+} from "../services/localStore";
+import {
+  CheckCircle2,
+  Sliders,
+  Globe,
+  Coins,
+  Sun,
+  Moon,
+  Download,
+  Trash2,
+  HardDrive,
+} from "lucide-react";
 import { useCurrency } from "../context/CurrencyContext";
 import { SUPPORTED_CURRENCIES } from "../utils/currency";
 
 interface SettingsProps {
-  userId: string;
-  onLogout: () => void;
+  theme: "light" | "midnight";
+  setTheme: (next: "light" | "midnight") => void;
 }
 
-export default function Settings({ userId, onLogout }: SettingsProps) {
-  const { primaryCurrency, inputCurrency, setSystemCurrencies, ratesTimestamp, refreshRates, loadingRates } = useCurrency();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+export default function Settings({ theme, setTheme }: SettingsProps) {
+  const {
+    primaryCurrency,
+    inputCurrency,
+    setSystemCurrencies,
+    ratesTimestamp,
+    refreshRates,
+    loadingRates,
+  } = useCurrency();
+
+  const [profile, setProfile] = useState<UserProfile>(() => getLocalProfile());
   const [monthlyBudget, setMonthlyBudget] = useState("");
   const [weeklyBudget, setWeeklyBudget] = useState("");
   const [localPrimaryCurrency, setLocalPrimaryCurrency] = useState(primaryCurrency);
   const [localInputCurrency, setLocalInputCurrency] = useState(inputCurrency);
-  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
-
-  const docPath = `users/${userId}`;
 
   useEffect(() => {
-    setLocalPrimaryCurrency(primaryCurrency);
-    setLocalInputCurrency(inputCurrency);
+    const data = getLocalProfile();
+    setProfile(data);
+    setMonthlyBudget(data.monthlyBudget ? data.monthlyBudget.toString() : "");
+    setWeeklyBudget(data.weeklyBudget ? data.weeklyBudget.toString() : "");
+    setLocalPrimaryCurrency(data.primaryCurrency || primaryCurrency);
+    setLocalInputCurrency(data.inputCurrency || inputCurrency);
   }, [primaryCurrency, inputCurrency]);
 
-  useEffect(() => {
-    async function loadSettings() {
-      setLoading(true);
-      try {
-        const docRef = doc(db, "users", userId);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          const data = docSnap.data() as UserProfile;
-          setProfile(data);
-          setMonthlyBudget(data.monthlyBudget?.toString() || "");
-          setWeeklyBudget(data.weeklyBudget?.toString() || "");
-          if (data.primaryCurrency) setLocalPrimaryCurrency(data.primaryCurrency);
-          if (data.inputCurrency) setLocalInputCurrency(data.inputCurrency);
-        } else {
-          // Initialize empty profile
-          const initialProfile: UserProfile = {
-            uid: userId,
-            email: "nihabalmahjabin@gmail.com",
-            primaryCurrency: "USD",
-            inputCurrency: "USD",
-            createdAt: new Date().toISOString(),
-          };
-          setProfile(initialProfile);
-          await setDoc(docRef, initialProfile);
-        }
-      } catch (err: any) {
-        console.error(err);
-        setErrorMsg("Failed to read master parameters from cloud.");
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadSettings();
-  }, [userId]);
-
-  const handleSaveBudgets = async (e: React.FormEvent) => {
+  const handleSavePreferences = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setSuccessMsg("");
-    setErrorMsg("");
 
-    try {
-      const parsedMonthly = parseFloat(monthlyBudget) || 0;
-      const parsedWeekly = parseFloat(weeklyBudget) || 0;
+    const parsedMonthly = parseFloat(monthlyBudget) || 0;
+    const parsedWeekly = parseFloat(weeklyBudget) || 0;
 
-      const updatedProfile: UserProfile = {
-        uid: userId,
-        email: "nihabalmahjabin@gmail.com",
-        monthlyBudget: parsedMonthly,
-        weeklyBudget: parsedWeekly,
-        primaryCurrency: localPrimaryCurrency,
-        inputCurrency: localInputCurrency,
-        createdAt: profile?.createdAt || new Date().toISOString(),
-      };
+    const updated = saveLocalProfile({
+      monthlyBudget: parsedMonthly,
+      weeklyBudget: parsedWeekly,
+      primaryCurrency: localPrimaryCurrency,
+      inputCurrency: localInputCurrency,
+    });
+    setProfile(updated);
+    await setSystemCurrencies(localPrimaryCurrency, localInputCurrency);
 
-      await setDoc(doc(db, "users", userId), updatedProfile);
-      setProfile(updatedProfile);
-      await setSystemCurrencies(localPrimaryCurrency, localInputCurrency);
-      setSuccessMsg("System parameter matrix deployed successfully.");
-      setTimeout(() => setSuccessMsg(""), 4000);
-    } catch (err: any) {
-      console.error(err);
-      handleFirestoreError(err, OperationType.WRITE, docPath);
-    } finally {
-      setSaving(false);
+    setSaving(false);
+    setSuccessMsg("Preferences updated.");
+    setTimeout(() => setSuccessMsg(""), 3000);
+  };
+
+  const handleExportJSON = () => {
+    const json = exportLocalSnapshot();
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `nihabs-portal-backup-${new Date().toISOString().split("T")[0]}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setSuccessMsg("Backup JSON exported.");
+    setTimeout(() => setSuccessMsg(""), 3000);
+  };
+
+  const handleResetAll = () => {
+    if (
+      !window.confirm(
+        "This will permanently clear all locally stored transactions, wealth entries, habits, study tasks, business records, and preferences. Continue?"
+      )
+    ) {
+      return;
     }
+    clearAllLocalData();
+    const fresh = getLocalProfile();
+    setProfile(fresh);
+    setMonthlyBudget("");
+    setWeeklyBudget("");
+    setLocalPrimaryCurrency("USD");
+    setLocalInputCurrency("USD");
+    setSystemCurrencies("USD", "USD");
+    setSuccessMsg("All local data has been reset.");
+    setTimeout(() => setSuccessMsg(""), 3500);
   };
 
   return (
-    <div id="settings-view" className="space-y-8 text-neutral-800 dark:text-neutral-200 font-sans text-left max-w-5xl mx-auto pb-12 animate-fade-in">
-      {/* Title block */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-100 dark:border-neutral-850 pb-5">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 flex items-center justify-center text-neutral-800 dark:text-white shadow-xs">
-            <SettingsIcon size={18} />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-white">System Settings</h1>
-            <p className="text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-505 tracking-wider mt-0.5">AUTHORIZED NIHAB'S PORTAL SECURE PARAMETER GATEWAY</p>
-          </div>
+    <div id="settings-view" className="space-y-6 max-w-6xl mx-auto pb-8 text-left">
+      {/* Page Title */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-[1.08] text-ink">
+            Settings
+          </h1>
+          <p className="text-sm text-ink-secondary mt-1">
+            Appearance, budget thresholds, currency engine, and local data backups.
+          </p>
         </div>
-        <button
-          onClick={onLogout}
-          className="bg-neutral-900 hover:bg-neutral-850 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white py-2.5 px-4 rounded-xl text-xs font-semibold tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all border border-transparent dark:border-neutral-700/50"
-        >
-          <LogOut size={13} className="text-white" />
-          <span>TERMINATE PORTAL SESSION</span>
-        </button>
+
+        {successMsg && (
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-positive bg-positive-bg px-3.5 py-2 rounded-2xl self-start">
+            <CheckCircle2 size={14} />
+            <span>{successMsg}</span>
+          </div>
+        )}
       </div>
 
-      {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RefreshCw className="animate-spin text-neutral-400" size={24} />
-          <span className="text-xs text-neutral-400 font-mono">SYNCING TERMINAL MATRIX...</span>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main configuration settings */}
-          <div className="lg:col-span-2 space-y-8">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)]"
-            >
-              <div className="flex items-center gap-2.5 mb-6 border-b border-neutral-100 dark:border-neutral-850 pb-4">
-                <Sliders className="text-neutral-500" size={16} />
-                <h2 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-white font-sans">System Parameters</h2>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Main Preferences */}
+        <div className="lg:col-span-2 space-y-5">
+          {/* Theme Appearance Card */}
+          <div className="os-card-white p-6 space-y-4">
+            <div>
+              <h2 className="text-[17px] font-semibold text-ink">Appearance</h2>
+              <p className="text-xs text-ink-secondary mt-0.5">
+                Choose between soft pastel mint or dark midnight sage.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setTheme("light")}
+                className={`p-4 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer ${
+                  theme === "light"
+                    ? "bg-ink text-card"
+                    : "bg-sage-soft text-ink hover:bg-sage"
+                }`}
+              >
+                <span
+                  className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                    theme === "light" ? "bg-white/15 text-card" : "bg-card text-ink"
+                  }`}
+                >
+                  <Sun size={17} />
+                </span>
+                <div>
+                  <span className="text-sm font-semibold block">Mint Light</span>
+                  <span
+                    className={`text-xs block ${
+                      theme === "light" ? "text-card/70" : "text-ink-secondary"
+                    }`}
+                  >
+                    Soft sage canvas
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTheme("midnight")}
+                className={`p-4 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer ${
+                  theme === "midnight"
+                    ? "bg-ink text-card"
+                    : "bg-sage-soft text-ink hover:bg-sage"
+                }`}
+              >
+                <span
+                  className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                    theme === "midnight" ? "bg-black/15 text-card" : "bg-card text-ink"
+                  }`}
+                >
+                  <Moon size={17} />
+                </span>
+                <div>
+                  <span className="text-sm font-semibold block">Midnight Sage</span>
+                  <span
+                    className={`text-xs block ${
+                      theme === "midnight" ? "text-card/70" : "text-ink-secondary"
+                    }`}
+                  >
+                    Low-glare dark mode
+                  </span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Budget & Currency Form */}
+          <div className="os-card-white p-6">
+            <div className="flex items-center gap-2 mb-5">
+              <Sliders size={17} className="text-ink" />
+              <h2 className="text-[17px] font-semibold text-ink">Budgets & Currency</h2>
+            </div>
+
+            <form onSubmit={handleSavePreferences} className="space-y-6 text-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-ink-secondary">
+                    Monthly Spending Limit
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={monthlyBudget}
+                    onChange={(e) => setMonthlyBudget(e.target.value)}
+                    placeholder="e.g. 5000"
+                    className="os-input w-full py-2.5 px-3.5 text-sm font-medium tabular-nums"
+                  />
+                  <span className="text-[11px] text-ink-muted block">
+                    Flags dashboard progress when monthly spending climbs.
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-ink-secondary">
+                    Weekly Spending Cushion
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={weeklyBudget}
+                    onChange={(e) => setWeeklyBudget(e.target.value)}
+                    placeholder="e.g. 1200"
+                    className="os-input w-full py-2.5 px-3.5 text-sm font-medium tabular-nums"
+                  />
+                  <span className="text-[11px] text-ink-muted block">
+                    Enables weekly safe-to-spend tracking.
+                  </span>
+                </div>
               </div>
 
-              {successMsg && (
-                <div className="bg-emerald-50 dark:bg-emerald-950/15 border border-emerald-100 dark:border-emerald-950/30 rounded-2xl p-4 mb-6 flex items-center gap-2.5 text-emerald-600 dark:text-emerald-400 text-xs text-left font-sans font-semibold">
-                  <CheckCircle2 size={16} />
-                  <span>{successMsg}</span>
+              <div className="pt-5 border-t border-divider space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h3 className="text-[15px] font-semibold text-ink flex items-center gap-2">
+                    <Globe size={16} />
+                    Currency Engine
+                  </h3>
+                  <span className="text-xs text-ink-secondary bg-sage-soft px-3 py-1 rounded-full self-start tabular-nums">
+                    Synced: {ratesTimestamp || "Default"}
+                  </span>
                 </div>
-              )}
 
-              {errorMsg && (
-                <div className="bg-red-50 dark:bg-red-950/15 border border-red-100 dark:border-red-950/30 rounded-2xl p-4 mb-6 flex items-center gap-2.5 text-red-650 dark:text-red-400 text-xs text-left font-sans font-semibold">
-                  <AlertCircle size={16} />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleSaveBudgets} className="space-y-6 text-left">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs font-sans">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">
-                      Monthly Spending Limit ($)
+                    <label className="block text-xs font-medium text-ink-secondary">
+                      Primary Display Currency
                     </label>
-                    <div className="relative">
-                      <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-neutral-400">
-                        <DollarSign size={13} />
-                      </span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={monthlyBudget}
-                        onChange={(e) => setMonthlyBudget(e.target.value)}
-                        placeholder="e.g. 5000"
-                        className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 focus:border-neutral-400 rounded-xl pl-9 pr-4 py-2.5 text-xs text-neutral-800 dark:text-white placeholder-neutral-400 outline-none transition-all font-semibold shadow-xs"
-                      />
-                    </div>
-                    <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-sans mt-1 block">
-                      Triggers dashboard warning diagnostics when breached.
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">
-                      Weekly Spending Cushion ($)
-                    </label>
-                    <div className="relative">
-                      <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-neutral-400">
-                        <DollarSign size={13} />
-                      </span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={weeklyBudget}
-                        onChange={(e) => setWeeklyBudget(e.target.value)}
-                        placeholder="e.g. 1200"
-                        className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 focus:border-neutral-400 rounded-xl pl-9 pr-4 py-2.5 text-xs text-neutral-800 dark:text-white placeholder-neutral-400 outline-none transition-all font-semibold shadow-xs"
-                      />
-                    </div>
-                    <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-sans mt-1 block">
-                      Enables dynamic daily safe budget evaluations.
-                    </span>
-                  </div>
-                </div>
-
-                {/* Unified Currency Engine System Parameters */}
-                <div className="border-t border-neutral-100 dark:border-neutral-850 pt-6 mt-6 space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <h3 className="text-xs font-bold tracking-wider uppercase text-neutral-400 dark:text-neutral-505 flex items-center gap-2">
-                      <Globe size={14} className="text-neutral-400 dark:text-neutral-500" /> Currency Engine Settings
-                    </h3>
-                    <div className="flex items-center gap-2 text-[10px] font-mono text-neutral-400 dark:text-neutral-500 uppercase bg-neutral-50 dark:bg-neutral-950/20 px-2.5 py-1 rounded-lg border border-neutral-150 dark:border-neutral-850 self-start">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
-                      <span>Rates Sync: {ratesTimestamp || "Default"}</span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs font-sans">
-                    <div className="space-y-1.5 text-left">
-                      <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">
-                        Primary Display Currency
-                      </label>
-                      <select
-                        value={localPrimaryCurrency}
-                        onChange={(e) => setLocalPrimaryCurrency(e.target.value)}
-                        className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 focus:border-neutral-400 rounded-xl px-3.5 py-2.5 text-xs text-neutral-800 dark:text-white font-semibold outline-none transition-all cursor-pointer shadow-xs"
-                      >
-                        {SUPPORTED_CURRENCIES.map((cur) => (
-                          <option key={cur.code} value={cur.code}>
-                            {cur.code} - {cur.name} ({cur.symbol})
-                          </option>
-                        ))}
-                      </select>
-                      <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-sans mt-1.5 block">
-                        Main reporting standard across Dashboard modules.
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5 text-left">
-                      <label className="block text-[10px] font-mono uppercase text-neutral-400 dark:text-neutral-550 tracking-wider">
-                        Default Form Input Currency
-                      </label>
-                      <select
-                        value={localInputCurrency}
-                        onChange={(e) => setLocalInputCurrency(e.target.value)}
-                        className="w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 focus:border-neutral-400 rounded-xl px-3.5 py-2.5 text-xs text-neutral-800 dark:text-white font-semibold outline-none transition-all cursor-pointer shadow-xs"
-                      >
-                        {SUPPORTED_CURRENCIES.map((cur) => (
-                          <option key={cur.code} value={cur.code}>
-                            {cur.code} - {cur.name} ({cur.symbol})
-                          </option>
-                        ))}
-                      </select>
-                      <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-sans mt-1.5 block">
-                        Monetary pre-selection assigned on transaction entries.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="bg-neutral-50 dark:bg-neutral-955/15 rounded-2xl p-4 border border-neutral-150 dark:border-neutral-850 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-                    <div className="flex items-start gap-2.5 text-neutral-500 dark:text-neutral-400 font-sans leading-normal text-left">
-                      <Coins size={15} className="text-neutral-400 dark:text-neutral-500 shrink-0 mt-0.5" />
-                      <span>
-                        Exchange rates are loaded dynamically over a secure client network and updated in real time. Historical transaction values are preserved at absolute raw entry scales.
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={loadingRates}
-                      onClick={() => refreshRates()}
-                      className="bg-white dark:bg-neutral-850 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-750 text-neutral-700 dark:text-neutral-300 py-2 px-3.5 rounded-xl text-[10px] font-mono uppercase font-bold shrink-0 shadow-xs transition-colors cursor-pointer"
+                    <select
+                      value={localPrimaryCurrency}
+                      onChange={(e) => setLocalPrimaryCurrency(e.target.value)}
+                      className="os-input w-full py-2.5 px-3.5 text-sm font-medium cursor-pointer"
                     >
-                      {loadingRates ? "Syncing..." : "Sync Rates"}
-                    </button>
+                      {SUPPORTED_CURRENCIES.map((cur) => (
+                        <option key={cur.code} value={cur.code}>
+                          {cur.code} — {cur.name} ({cur.symbol})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-ink-secondary">
+                      Default Input Currency
+                    </label>
+                    <select
+                      value={localInputCurrency}
+                      onChange={(e) => setLocalInputCurrency(e.target.value)}
+                      className="os-input w-full py-2.5 px-3.5 text-sm font-medium cursor-pointer"
+                    >
+                      {SUPPORTED_CURRENCIES.map((cur) => (
+                        <option key={cur.code} value={cur.code}>
+                          {cur.code} — {cur.name} ({cur.symbol})
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
-                <div className="pt-5 border-t border-neutral-100 dark:border-neutral-850 flex justify-end">
+                <div className="os-card-sage-soft p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-xs text-ink-secondary leading-relaxed">
+                    <Coins size={15} className="text-ink shrink-0 mt-0.5" />
+                    <span>
+                      Exchange rates update live with a 1-hour cache. Historical entries retain their original input amounts.
+                    </span>
+                  </div>
                   <button
-                    type="submit"
-                    disabled={saving}
-                    className="bg-neutral-900 hover:bg-neutral-850 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-white font-semibold py-2.5 px-6 rounded-xl text-xs uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 shadow-xs border border-transparent dark:border-neutral-700/50"
+                    type="button"
+                    disabled={loadingRates}
+                    onClick={() => refreshRates()}
+                    className="bg-card hover:bg-sage text-ink text-xs font-semibold px-4 py-2 rounded-xl shrink-0 transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    {saving ? "Deploying..." : "Update Master Parameters"}
+                    {loadingRates ? "Syncing..." : "Sync Rates"}
                   </button>
                 </div>
-              </form>
-            </motion.div>
+              </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 md:p-8 shadow-[0_4px_12px_rgb(0,0,0,0.01)] text-left"
-            >
-              <div className="flex items-center gap-2.5 mb-5 border-b border-neutral-100 dark:border-neutral-850 pb-3">
-                <ShieldCheck className="text-emerald-505" size={16} />
-                <h2 className="text-sm font-semibold text-neutral-900 dark:text-white font-sans">System Integrity Checklist</h2>
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="os-btn-primary px-6 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {saving ? "Saving..." : "Save Preferences"}
+                </button>
               </div>
-              <div className="space-y-4 text-xs font-sans text-neutral-500 dark:text-neutral-400">
-                <div className="flex items-start gap-3">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0 animate-pulse" />
-                  <div>
-                    <span className="text-neutral-900 dark:text-white block font-bold text-xs uppercase tracking-wider mb-0.5">Enforced Identity Shield</span>
-                    Access limits mapped strictly to client (<span className="text-emerald-600 dark:text-emerald-400 font-semibold font-mono">nihabalmahjabin@gmail.com</span>). Additional signups block immediately.
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0 animate-pulse" />
-                  <div>
-                    <span className="text-neutral-900 dark:text-white block font-bold text-xs uppercase tracking-wider mb-0.5">Secure Datastore Schema</span>
-                    Persistent document nodes synced directly against <span className="text-emerald-600 dark:text-emerald-400 font-semibold font-mono">asia-east1</span> Firebase servers.
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0 animate-pulse" />
-                  <div>
-                    <span className="text-neutral-900 dark:text-white block font-bold text-xs uppercase tracking-wider mb-0.5">Row-Level Security Controls</span>
-                    Granular Firestore security policies prevent unauthorized updates, injection exploits, or namespace modifications.
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Quick-Stats / Info profile */}
-          <div className="space-y-6 text-left">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="bg-white dark:bg-neutral-900 border border-neutral-150 dark:border-neutral-850 rounded-3xl p-6 relative overflow-hidden shadow-[0_4px_12px_rgb(0,0,0,0.01)]"
-            >
-              <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full blur-2xl pointer-events-none" />
-              
-              <h2 className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500 mb-4">Core Identity Metadata</h2>
-              
-              <div className="mt-2 space-y-4 text-xs font-sans">
-                <div>
-                  <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-505 uppercase block">Account Owner</span>
-                  <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 font-mono">Nihab (Primary Client)</span>
-                </div>
-                <div>
-                  <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-505 uppercase block">Authorized Email</span>
-                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">nihabalmahjabin@gmail.com</span>
-                </div>
-                <div>
-                  <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-505 uppercase block">Security Clearance</span>
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 dark:bg-amber-950/15 border border-amber-100 dark:border-amber-950/30 py-0.5 px-2 rounded-md inline-block mt-1 uppercase tracking-wider">
-                    Master Admin CFO
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-505 uppercase block">Database Connection URL</span>
-                  <span className="text-[10.5px] font-bold text-neutral-500 font-mono truncate block mt-1">
-                    {profile?.uid ? `firestore://databases/default/users/${profile.uid}` : "Initializing..."}
-                  </span>
-                </div>
-                {profile?.createdAt && (
-                  <div>
-                    <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-505 uppercase block">System Registered Since</span>
-                    <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-300 font-sans block mt-1">
-                      {new Date(profile.createdAt).toLocaleDateString(undefined, {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </motion.div>
+            </form>
           </div>
         </div>
-      )}
+
+        {/* Right: Local Data Management */}
+        <div className="space-y-5">
+          <div className="os-card-sage p-6 space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-card flex items-center justify-center text-ink">
+                <HardDrive size={18} />
+              </div>
+              <div>
+                <h2 className="text-[16px] font-semibold text-ink">Local Data</h2>
+                <p className="text-xs text-ink-secondary">Stored in this browser</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-ink-secondary leading-relaxed">
+              Everything is saved directly in your browser's local storage with no account sign-in or external database required. Export a backup anytime to keep your records safe.
+            </p>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={handleExportJSON}
+                className="os-btn-primary w-full py-3 px-4 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Download size={16} />
+                <span>Export Backup JSON</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="w-full py-3 px-4 rounded-2xl bg-negative-bg text-negative text-sm font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                <Trash2 size={16} />
+                <span>Reset All Local Data</span>
+              </button>
+            </div>
+
+            {profile?.createdAt && (
+              <div className="pt-4 border-t border-divider text-xs text-ink-secondary flex items-center justify-between">
+                <span>Workspace Created</span>
+                <span className="font-medium text-ink tabular-nums">
+                  {new Date(profile.createdAt).toLocaleDateString(undefined, {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

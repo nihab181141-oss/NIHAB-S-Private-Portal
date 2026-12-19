@@ -4,19 +4,20 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { auth, db } from "./firebase";
-import { onAuthStateChanged, signOut, User } from "firebase/auth";
-import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
-import { 
-  FinancialTransaction, 
-  AssetLiabilityEntry, 
-  LifeLog, 
+import {
+  FinancialTransaction,
+  AssetLiabilityEntry,
+  LifeLog,
   BusinessLog,
-  AIDecisionLog
+  AIDecisionLog,
+  UserProfile,
 } from "./types";
+import {
+  subscribeCollection,
+  subscribeLocalProfile,
+} from "./services/localStore";
 
-// Component Panel Imports
-import Login from "./components/Login";
+// Component Panel Imports (all existing modules preserved)
 import Dashboard from "./components/Dashboard";
 import Transactions from "./components/Transactions";
 import NetWorth from "./components/NetWorth";
@@ -30,31 +31,49 @@ import StudyCommandCenter from "./components/StudyCommandCenter";
 
 // Currency context
 import { CurrencyProvider, useCurrency } from "./context/CurrencyContext";
-import { formatMoney } from "./utils/currency";
+import { SUPPORTED_CURRENCIES, convertAmount } from "./utils/currency";
 
 // Icons
-import { 
-  LayoutDashboard, 
-  DollarSign, 
-  Wallet, 
-  Heart, 
-  Building, 
-  Cpu, 
-  Settings as SettingsIcon, 
-  LogOut,
-  Target,
-  User as UserIcon,
-  RefreshCw,
-  AlertTriangle,
+import {
+  Home,
+  ArrowLeftRight,
   Coins,
+  Wallet,
+  Building2,
   Lightbulb,
-  GraduationCap
+  Heart,
+  GraduationCap,
+  Sparkles,
+  Settings as SettingsIcon,
+  Sun,
+  Moon,
+  Menu,
+  X,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
+
+interface NavItem {
+  id: string;
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
+  group: "core" | "finance" | "work" | "system";
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { id: "dashboard", label: "Home", shortLabel: "Home", icon: Home, group: "core" },
+  { id: "ledger", label: "Finance Ledger", shortLabel: "Ledger", icon: ArrowLeftRight, group: "finance" },
+  { id: "finance-manager", label: "Finance Manager", shortLabel: "Manager", icon: Coins, group: "finance" },
+  { id: "networth", label: "Net Worth", shortLabel: "Wealth", icon: Wallet, group: "finance" },
+  { id: "lifeos", label: "Life OS", shortLabel: "Life", icon: Heart, group: "core" },
+  { id: "study", label: "Study Center", shortLabel: "Study", icon: GraduationCap, group: "core" },
+  { id: "businessos", label: "Business OS", shortLabel: "Business", icon: Building2, group: "work" },
+  { id: "business-lab", label: "Ideas Lab", shortLabel: "Ideas", icon: Lightbulb, group: "work" },
+  { id: "ai", label: "AI CFO Advisor", shortLabel: "Advisor", icon: Sparkles, group: "work" },
+  { id: "settings", label: "Settings", shortLabel: "Settings", icon: SettingsIcon, group: "system" },
+];
 
 export default function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("dashboard");
   const [theme, setTheme] = useState<"light" | "midnight">(
     () => (localStorage.getItem("suite_theme") as "light" | "midnight") || "light"
@@ -65,92 +84,33 @@ export default function App() {
     const root = window.document.documentElement;
     const body = window.document.body;
     if (theme === "midnight") {
-      root.classList.add("theme-midnight");
+      root.classList.add("theme-midnight", "dark");
       root.classList.remove("theme-light");
-      body.classList.add("theme-midnight");
+      body.classList.add("theme-midnight", "dark");
       body.classList.remove("theme-light");
     } else {
       root.classList.add("theme-light");
-      root.classList.remove("theme-midnight");
+      root.classList.remove("theme-midnight", "dark");
       body.classList.add("theme-light");
-      body.classList.remove("theme-midnight");
+      body.classList.remove("theme-midnight", "dark");
     }
   }, [theme]);
 
-  // Real-time Master Streams
+  // Real-time local reactive streams
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [netWorthEntries, setNetWorthEntries] = useState<AssetLiabilityEntry[]>([]);
   const [lifeLogs, setLifeLogs] = useState<LifeLog[]>([]);
   const [businessLogs, setBusinessLogs] = useState<BusinessLog[]>([]);
   const [aiDecisions, setAiDecisions] = useState<AIDecisionLog[]>([]);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
 
-  // Stream loadings
-  const [loadingData, setLoadingData] = useState(false);
-
-  const NIHAB_EMAIL = "nihabalmahjabin@gmail.com";
-
-  // Auth State Listener
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (currentUser) {
-        if (currentUser.email === NIHAB_EMAIL) {
-          setUser(currentUser);
-        } else {
-          // Instantly kick out unauthorized sessions
-          await signOut(auth);
-          setUser(null);
-        }
-      } else {
-        setUser(null);
-      }
-      setAuthChecked(true);
-    });
-    return () => unsubscribe();
-  }, []);
-
-  // Sync Master Data Streams when Authenticated
-  useEffect(() => {
-    if (!user) return;
-    setLoadingData(true);
-
-    const txQuery = query(collection(db, "users", user.uid, "transactions"), orderBy("date", "desc"), limit(100));
-    const nwQuery = query(collection(db, "users", user.uid, "networth"), orderBy("date", "desc"), limit(12));
-    const lifeQuery = query(collection(db, "users", user.uid, "lifelogs"), orderBy("date", "desc"), limit(30));
-    const bizQuery = query(collection(db, "users", user.uid, "businesslogs"), orderBy("date", "desc"), limit(12));
-
-    const unsubTx = onSnapshot(txQuery, (snapshot) => {
-      const items: FinancialTransaction[] = [];
-      snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() } as FinancialTransaction));
-      setTransactions(items);
-    });
-
-    const unsubNw = onSnapshot(nwQuery, (snapshot) => {
-      const items: AssetLiabilityEntry[] = [];
-      snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() } as AssetLiabilityEntry));
-      setNetWorthEntries(items);
-    });
-
-    const unsubLife = onSnapshot(lifeQuery, (snapshot) => {
-      const items: LifeLog[] = [];
-      snapshot.forEach(doc => {
-        items.push({ id: doc.id, ...doc.data() } as LifeLog);
-      });
-      setLifeLogs(items);
-    });
-
-    const unsubBiz = onSnapshot(bizQuery, (snapshot) => {
-      const items: BusinessLog[] = [];
-      snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() } as BusinessLog));
-      setBusinessLogs(items);
-      setLoadingData(false);
-    });
-
-    const aiQuery = query(collection(db, "users", user.uid, "aidecisions"), orderBy("timestamp", "desc"), limit(10));
-    const unsubAi = onSnapshot(aiQuery, (snapshot) => {
-      const items: AIDecisionLog[] = [];
-      snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() } as AIDecisionLog));
-      setAiDecisions(items);
-    });
+    const unsubTx = subscribeCollection("transactions", setTransactions);
+    const unsubNw = subscribeCollection("networth", setNetWorthEntries);
+    const unsubLife = subscribeCollection("lifelogs", setLifeLogs);
+    const unsubBiz = subscribeCollection("businesslogs", setBusinessLogs);
+    const unsubAi = subscribeCollection("aidecisions", setAiDecisions);
+    const unsubProfile = subscribeLocalProfile(setProfile);
 
     return () => {
       unsubTx();
@@ -158,44 +118,146 @@ export default function App() {
       unsubLife();
       unsubBiz();
       unsubAi();
+      unsubProfile();
     };
-  }, [user]);
+  }, []);
 
-  const handleLogout = async () => {
-    await signOut(auth);
-    setUser(null);
-    setActiveTab("dashboard");
+  return (
+    <CurrencyProvider>
+      <AppShell
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        transactions={transactions}
+        netWorthEntries={netWorthEntries}
+        lifeLogs={lifeLogs}
+        businessLogs={businessLogs}
+        aiDecisions={aiDecisions}
+        profile={profile}
+        theme={theme}
+        setTheme={setTheme}
+      />
+    </CurrencyProvider>
+  );
+}
+
+interface AppShellProps {
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  transactions: FinancialTransaction[];
+  netWorthEntries: AssetLiabilityEntry[];
+  lifeLogs: LifeLog[];
+  businessLogs: BusinessLog[];
+  aiDecisions: AIDecisionLog[];
+  profile: UserProfile | null;
+  theme: "light" | "midnight";
+  setTheme: (t: "light" | "midnight") => void;
+}
+
+function AppShell({
+  activeTab,
+  setActiveTab,
+  transactions,
+  netWorthEntries,
+  lifeLogs,
+  businessLogs,
+  aiDecisions,
+  profile,
+  theme,
+  setTheme,
+}: AppShellProps) {
+  const { primaryCurrency, rates, setSystemCurrencies } = useCurrency();
+
+  const getTxAmount = (t: FinancialTransaction) => {
+    if (t.originalAmount !== undefined && t.originalCurrency) {
+      return convertAmount(t.originalAmount, t.originalCurrency, primaryCurrency, rates);
+    }
+    return t.amount;
   };
 
-  // --- Real-time Stats Aggregators for Dashboard context ---
-  const getAggregatedStats = () => {
+  const getNwField = (entry: AssetLiabilityEntry | null, field: keyof AssetLiabilityEntry) => {
+    if (!entry) return 0;
+    const origAmt = entry.originalAmounts?.[field as keyof NonNullable<AssetLiabilityEntry["originalAmounts"]>];
+    const origCur = entry.originalCurrencies?.[field as keyof NonNullable<AssetLiabilityEntry["originalCurrencies"]>];
+    if (origAmt !== undefined && origCur) {
+      return convertAmount(origAmt, origCur, primaryCurrency, rates);
+    }
+    const raw = entry[field];
+    return typeof raw === "number" ? raw : 0;
+  };
+
+  const getBizField = (entry: BusinessLog | null, field: "revenue" | "profit" | "burnRate") => {
+    if (!entry) return 0;
+    const origAmt = entry.originalAmounts?.[field];
+    const origCur = entry.originalCurrencies?.[field];
+    if (origAmt !== undefined && origCur) {
+      return convertAmount(origAmt, origCur, primaryCurrency, rates);
+    }
+    return entry[field] || 0;
+  };
+
+  // Real-time Stats Aggregators (converted live to selected BDT/USD/EUR display currency)
+  const aggregated = (() => {
     const activeNw = netWorthEntries[0] || null;
     const lastSnapshotDate = activeNw ? activeNw.date : "0000-00-00";
 
-    // subsequent transaction balance adjustment
-    const subsequentTx = transactions.filter(t => t.date > lastSnapshotDate);
+    const subsequentTx = transactions.filter((t) => t.date > lastSnapshotDate);
     const txRunningAdjustment = subsequentTx.reduce((acc, t) => {
-      return t.type === "income" ? acc + t.amount : acc - t.amount;
+      const amt = getTxAmount(t);
+      return t.type === "income" ? acc + amt : acc - amt;
     }, 0);
-    
-    // Financial aggregations
-    const cashVal = (activeNw ? (activeNw.cash + activeNw.bankAccounts + activeNw.mobileBanking) : 0) + txRunningAdjustment;
-    const investVal = activeNw ? activeNw.investments + activeNw.crypto + activeNw.realEstate + activeNw.businessEquity : 0;
-    const receiveVal = activeNw ? activeNw.receivables : 0;
-    const liabVal = activeNw ? activeNw.liabilities : 0;
-    const nwVal = (activeNw ? activeNw.netWorth : 0) + txRunningAdjustment;
 
-    const totalIncome = transactions.filter(t => t.type === "income").reduce((sum, t) => sum + t.amount, 0);
-    const totalExpense = transactions.filter(t => t.type === "expense").reduce((sum, t) => sum + t.amount, 0);
-    const savingsRate = totalIncome > 0 ? Math.round(((totalIncome - totalExpense) / totalIncome) * 100) : 0;
+    const cashVal =
+      (activeNw
+        ? getNwField(activeNw, "cash") +
+          getNwField(activeNw, "bankAccounts") +
+          getNwField(activeNw, "mobileBanking")
+        : 0) + txRunningAdjustment;
+    const investVal = activeNw
+      ? getNwField(activeNw, "investments") +
+        getNwField(activeNw, "crypto") +
+        getNwField(activeNw, "realEstate") +
+        getNwField(activeNw, "businessEquity")
+      : 0;
+    const receiveVal = getNwField(activeNw, "receivables");
+    const liabVal = getNwField(activeNw, "liabilities");
+    const baseNetWorth = activeNw ? cashVal - txRunningAdjustment + investVal + receiveVal - liabVal : 0;
+    const nwVal = baseNetWorth + txRunningAdjustment;
 
-    // Life aggregations
-    const studyHours = lifeLogs.length > 0 ? lifeLogs.reduce((sum, l) => sum + l.studyHours, 0) / lifeLogs.length : 0;
-    const productivity = lifeLogs.length > 0 ? lifeLogs.reduce((sum, l) => sum + l.productivityScore, 0) / lifeLogs.length : 0;
-    const consistency = lifeLogs.length > 0 ? (lifeLogs.filter(l => l.lifeScore >= 70).length / lifeLogs.length) * 100 : 0;
-    const overallLifeScore = lifeLogs.length > 0 ? lifeLogs.reduce((sum, l) => sum + l.lifeScore, 0) / lifeLogs.length : 0;
+    const totalIncome = transactions
+      .filter((t) => t.type === "income")
+      .reduce((sum, t) => sum + getTxAmount(t), 0);
+    const totalExpense = transactions
+      .filter((t) => t.type === "expense")
+      .reduce((sum, t) => sum + getTxAmount(t), 0);
+    const savingsRate =
+      totalIncome > 0 ? Math.round(((totalIncome - totalExpense) / totalIncome) * 100) : 0;
 
-    // Business aggregations
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    const cutoff = sevenDaysAgo.toISOString().split("T")[0];
+    const recentExpenses = transactions
+      .filter((t) => t.type === "expense" && t.date >= cutoff)
+      .reduce((sum, t) => sum + getTxAmount(t), 0);
+    const weeklyBudget = profile?.weeklyBudget || 0;
+    const remainingBudget = weeklyBudget > 0 ? Math.max(0, weeklyBudget - recentExpenses) : 0;
+
+    const studyHours =
+      lifeLogs.length > 0
+        ? lifeLogs.reduce((sum, l) => sum + l.studyHours, 0) / lifeLogs.length
+        : 0;
+    const productivity =
+      lifeLogs.length > 0
+        ? lifeLogs.reduce((sum, l) => sum + l.productivityScore, 0) / lifeLogs.length
+        : 0;
+    const consistency =
+      lifeLogs.length > 0
+        ? (lifeLogs.filter((l) => l.lifeScore >= 70).length / lifeLogs.length) * 100
+        : 0;
+    const overallLifeScore =
+      lifeLogs.length > 0
+        ? lifeLogs.reduce((sum, l) => sum + l.lifeScore, 0) / lifeLogs.length
+        : 0;
+
     const activeBiz = businessLogs[0] || null;
 
     return {
@@ -206,402 +268,333 @@ export default function App() {
         liabilities: liabVal,
         netWorth: nwVal,
         savingsRate: Math.max(0, savingsRate),
-        remainingBudget: 0
+        remainingBudget,
       },
       life: {
         avgStudy: parseFloat(studyHours.toFixed(1)),
         productivity: Math.round(productivity),
-        disciplineSummary: lifeLogs[0]?.dailyHabits?.join(", ") || "Average",
+        disciplineSummary: lifeLogs[0]?.dailyHabits?.join(", ") || "Not logged yet",
         consistencyScore: Math.round(consistency),
-        overallLifeScore: Math.round(overallLifeScore)
+        overallLifeScore: Math.round(overallLifeScore),
       },
       business: {
-        revenue: activeBiz ? activeBiz.revenue : 0,
-        profit: activeBiz ? activeBiz.profit : 0,
-        burnRate: activeBiz ? activeBiz.burnRate : 0,
+        revenue: getBizField(activeBiz, "revenue"),
+        profit: getBizField(activeBiz, "profit"),
+        burnRate: getBizField(activeBiz, "burnRate"),
         runway: activeBiz ? activeBiz.runway : 0,
         customers: activeBiz ? activeBiz.customers : 0,
-        kpis: activeBiz ? activeBiz.kpis : ""
-      }
+        kpis: activeBiz ? activeBiz.kpis : "",
+      },
     };
+  })();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navigate = (tab: string) => {
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const aggregated = getAggregatedStats();
-
-  // Authentication barrier spinner
-  if (!authChecked) {
-    return (
-      <div className={theme === "midnight" ? "theme-midnight" : "theme-light"}>
-        <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center space-y-4 text-neutral-900">
-          <RefreshCw className="animate-spin text-neutral-800" size={32} />
-          <span className="text-xs text-neutral-800 font-mono tracking-widest uppercase font-bold">Initializing Secure Security Gateways...</span>
-        </div>
-      </div>
-    );
-  }
-
-  // Identity verification screen
-  if (!user) {
-    return (
-      <div className={theme === "midnight" ? "theme-midnight" : "theme-light"}>
-        <Login onAuthSuccess={() => {}} />
-      </div>
-    );
-  }
+  const currentNavItem = NAV_ITEMS.find((i) => i.id === activeTab) || NAV_ITEMS[0];
 
   return (
-    <div className={theme === "midnight" ? "theme-midnight font-sans" : "theme-light font-sans"}>
-      <CurrencyProvider userId={user.uid}>
-        <AppContent 
-          user={user}
-          handleLogout={handleLogout}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          loadingData={loadingData}
-          transactions={transactions}
-          netWorthEntries={netWorthEntries}
-          lifeLogs={lifeLogs}
-          businessLogs={businessLogs}
-          aiDecisions={aiDecisions}
-          aggregated={aggregated}
-          theme={theme}
-          setTheme={setTheme}
-        />
-      </CurrencyProvider>
-    </div>
-  );
-}
-
-interface AppContentProps {
-  user: User;
-  handleLogout: () => void;
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
-  loadingData: boolean;
-  transactions: FinancialTransaction[];
-  netWorthEntries: AssetLiabilityEntry[];
-  lifeLogs: LifeLog[];
-  businessLogs: BusinessLog[];
-  aiDecisions: AIDecisionLog[];
-  aggregated: any;
-  theme: "light" | "midnight";
-  setTheme: (t: "light" | "midnight") => void;
-}
-
-function AppContent({
-  user,
-  handleLogout,
-  activeTab,
-  setActiveTab,
-  loadingData,
-  transactions,
-  netWorthEntries,
-  lifeLogs,
-  businessLogs,
-  aiDecisions,
-  aggregated,
-  theme,
-  setTheme
-}: AppContentProps) {
-  const { primaryCurrency } = useCurrency();
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
-
-  return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900 flex flex-col md:flex-row relative font-sans transition-colors duration-200">
-      
-      {/* Dynamic Desktop Sidebar Cockpit - Styled exactly like mockup sidebar */}
-      <aside className="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-neutral-200/85 flex flex-col shrink-0 pt-4 pb-4 pr-4 pl-[16px]">
-        {/* Branding header */}
-        <div className="pb-4 border-b border-neutral-100 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-750">
-              <Target size={16} />
+    <div className="min-h-screen w-full text-ink flex flex-col lg:flex-row relative">
+      {/* Desktop Floating Black Navigation Dock Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-[252px] shrink-0 p-4 pr-0 sticky top-0 h-screen">
+        <div
+          className="flex flex-col h-full bg-nav rounded-[30px] p-4 text-white overflow-y-auto no-scrollbar"
+          style={{ boxShadow: "var(--shadow-dock)" }}
+        >
+          {/* Profile / Brand header inside dock */}
+          <div className="flex items-center gap-3 px-2 pt-2 pb-5 mb-2 border-b border-white/10">
+            <div className="w-10 h-10 rounded-full bg-white text-[#111312] flex items-center justify-center font-semibold text-sm shrink-0">
+              N
             </div>
-            <div>
-              <h1 className="text-sm font-extrabold tracking-tight text-neutral-900 font-sans">NIHAB'S PORTAL</h1>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="text-[9px] text-neutral-400 font-mono block uppercase tracking-wider">PRIVATE SUITE</span>
-                <span className="text-[8px] px-1.5 py-0.5 font-mono rounded bg-neutral-50 border border-neutral-150 flex items-center gap-1 shrink-0">
-                  <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`}></span>
-                  <span className="text-neutral-500 font-bold">{isOnline ? "ONLINE" : "OFFLINE OS"}</span>
-                </span>
+            <div className="min-w-0">
+              <div className="text-[14px] font-semibold tracking-tight text-white truncate">
+                Nihab's Portal
+              </div>
+              <div className="text-[11px] text-white/50 truncate">
+                Personal Life OS
               </div>
             </div>
           </div>
-        </div>
 
-        {/* User context card lock */}
-        <div className="p-3 my-4 bg-neutral-50/70 border border-neutral-150 rounded-2xl flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-full bg-neutral-200 text-neutral-700 flex items-center justify-center text-xs font-bold">
-            N
-          </div>
-          <div className="overflow-hidden">
-            <span className="text-xs font-bold block text-neutral-800 font-sans">NihAb Al MAhjAbiN</span>
-            <span className="text-[9.5px] font-mono text-neutral-450 truncate block">nihabalmahjabin@gmail.com</span>
-          </div>
-        </div>
+          {/* All 10 Navigation Items */}
+          <nav className="flex-1 space-y-1 py-2" aria-label="Primary navigation">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => navigate(item.id)}
+                  className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[18px] text-[13px] font-medium transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                    active
+                      ? "bg-nav-active-bg text-nav-active-fg font-semibold shadow-sm"
+                      : "text-nav-fg hover:text-white hover:bg-white/8"
+                  }`}
+                >
+                  <Icon size={18} strokeWidth={active ? 2.2 : 1.75} className="shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-        {/* Sidebar Nav Items (Exactly modeled after the mockup screenshot nav style) */}
-        <nav className="flex-1 space-y-1">
-          <button
-            onClick={() => setActiveTab("dashboard")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "dashboard" 
-                ? "bg-neutral-900 text-white border-neutral-900 shadow-md translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-neutral-200 hover:bg-neutral-50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "dashboard" ? "bg-white/20 text-white" : "bg-neutral-100 text-neutral-600"}`}>
-              <LayoutDashboard size={16} />
+          {/* Currency & Theme Switchers inside Dock Footer */}
+          <div className="pt-4 mt-2 border-t border-white/10 space-y-2">
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-white/8" role="group" aria-label="Currency switcher">
+              {SUPPORTED_CURRENCIES.map((cur) => (
+                <button
+                  key={cur.code}
+                  type="button"
+                  onClick={() => setSystemCurrencies(cur.code, cur.code)}
+                  className={`py-1.5 rounded-[10px] text-[11px] font-semibold transition-all cursor-pointer ${
+                    primaryCurrency === cur.code
+                      ? "bg-white text-[#111312]"
+                      : "text-white/60 hover:text-white"
+                  }`}
+                >
+                  {cur.code}
+                </button>
+              ))}
             </div>
-            <span className={activeTab === "dashboard" ? "font-bold tracking-wide" : ""}>Mission Control</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("ledger")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "ledger" 
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200 shadow-sm translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-emerald-100 hover:bg-emerald-50/50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "ledger" ? "bg-emerald-500 text-white shadow-sm" : "bg-emerald-100 text-emerald-600"}`}>
-              <DollarSign size={16} />
-            </div>
-            <span className={activeTab === "ledger" ? "font-bold tracking-wide" : ""}>Finance Ledger</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("finance-manager")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "finance-manager" 
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200 shadow-sm translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-emerald-100 hover:bg-emerald-50/50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "finance-manager" ? "bg-emerald-500 text-white shadow-sm" : "bg-emerald-100 text-emerald-600"}`}>
-              <Coins size={16} />
-            </div>
-            <span className={activeTab === "finance-manager" ? "font-bold tracking-wide" : ""}>Finance Manager</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("networth")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "networth" 
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200 shadow-sm translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-emerald-100 hover:bg-emerald-50/50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "networth" ? "bg-emerald-500 text-white shadow-sm" : "bg-emerald-100 text-emerald-600"}`}>
-              <Wallet size={16} />
-            </div>
-            <span className={activeTab === "networth" ? "font-bold tracking-wide" : ""}>Net Worth</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("businessos")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "businessos" 
-                ? "bg-orange-50 text-orange-700 border-orange-200 shadow-sm translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-orange-100 hover:bg-orange-50/50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "businessos" ? "bg-orange-500 text-white shadow-sm" : "bg-orange-100 text-orange-600"}`}>
-              <Building size={16} />
-            </div>
-            <span className={activeTab === "businessos" ? "font-bold tracking-wide" : ""}>Business OS</span>
-          </button>
-          
-          <button
-            onClick={() => setActiveTab("business-lab")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "business-lab" 
-                ? "bg-orange-50 text-orange-700 border-orange-200 shadow-sm translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-orange-100 hover:bg-orange-50/50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "business-lab" ? "bg-orange-500 text-white shadow-sm" : "bg-orange-100 text-orange-600"}`}>
-              <Lightbulb size={16} />
-            </div>
-            <span className={activeTab === "business-lab" ? "font-bold tracking-wide" : ""}>Business Lab</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("lifeos")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "lifeos" 
-                ? "bg-pink-50 text-pink-700 border-pink-200 shadow-sm translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-pink-100 hover:bg-pink-50/50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "lifeos" ? "bg-pink-500 text-white shadow-sm" : "bg-pink-100 text-pink-600"}`}>
-              <Heart size={16} />
-            </div>
-            <span className={activeTab === "lifeos" ? "font-bold tracking-wide" : ""}>Life OS</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("study")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "study" 
-                ? "bg-sky-50 text-sky-700 border-sky-200 shadow-sm translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-sky-100 hover:bg-sky-50/50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "study" ? "bg-sky-500 text-white shadow-sm" : "bg-sky-100 text-sky-600"}`}>
-              <GraduationCap size={16} />
-            </div>
-            <span className={activeTab === "study" ? "font-bold tracking-wide" : ""}>Study Center</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("ai")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "ai" 
-                ? "bg-purple-50 text-purple-700 border-purple-200 shadow-sm translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-purple-100 hover:bg-purple-50/50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "ai" ? "bg-purple-500 text-white shadow-sm" : "bg-purple-100 text-purple-600"}`}>
-              <Cpu size={16} />
-            </div>
-            <span className={activeTab === "ai" ? "font-bold tracking-wide" : ""}>AI CFO Advisor</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("settings")}
-            className={`w-full flex items-center gap-[12px] py-3 px-4 rounded-xl text-xs font-sans font-medium text-left transition-all cursor-pointer border ${
-              activeTab === "settings" 
-                ? "bg-neutral-100 text-neutral-800 border-neutral-300 shadow-sm translate-x-1" 
-                : "bg-white text-neutral-500 border-transparent hover:border-neutral-200 hover:bg-neutral-50"
-            }`}
-          >
-            <div className={`w-[28px] h-[28px] shrink-0 flex items-center justify-center rounded-lg ${activeTab === "settings" ? "bg-neutral-800 text-white shadow-sm" : "bg-neutral-100 text-neutral-600"}`}>
-              <SettingsIcon size={16} />
-            </div>
-            <span className={activeTab === "settings" ? "font-bold tracking-wide" : ""}>System Settings</span>
-          </button>
-        </nav>
-
-        {/* Footer logout & Toggle switcher */}
-        <div className="pt-4 border-t border-neutral-100/80 space-y-3">
-          <div className="px-3 py-2 bg-neutral-50/50 border border-neutral-150 rounded-xl flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Theme mode</span>
-            <div className="flex bg-neutral-200/50 p-0.5 rounded-lg border border-neutral-300/30">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-[16px] bg-white/8">
               <button
                 onClick={() => setTheme("light")}
-                className={`px-2 py-0.5 rounded-md text-[9px] font-bold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
                   theme === "light"
-                    ? "bg-white text-neutral-900 shadow-sm"
-                    : "text-neutral-500 hover:text-neutral-800"
+                    ? "bg-white text-[#111312] font-semibold"
+                    : "text-white/60 hover:text-white"
                 }`}
               >
-                Light
+                <Sun size={13} />
+                <span>Mint</span>
               </button>
               <button
                 onClick={() => setTheme("midnight")}
-                className={`px-2 py-0.5 rounded-md text-[9px] font-bold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
                   theme === "midnight"
-                    ? "bg-neutral-900 text-white shadow-sm"
-                    : "text-neutral-500 hover:text-neutral-300"
+                    ? "bg-white text-[#111312] font-semibold"
+                    : "text-white/60 hover:text-white"
                 }`}
               >
-                Deep
+                <Moon size={13} />
+                <span>Night</span>
               </button>
             </div>
           </div>
-
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-[12px] py-2.5 px-4 rounded-xl text-xs font-sans font-medium text-left text-neutral-400 hover:text-red-500 hover:bg-red-50 transition-all cursor-pointer"
-          >
-            <div className="w-[24px] shrink-0 flex items-center justify-center">
-              <LogOut size={20} className="w-[20px] h-[20px]" />
-            </div>
-            <span>LOCK GATEWAY</span>
-          </button>
         </div>
       </aside>
 
-      {/* Main Panel Content Window */}
-      <main className="flex-1 p-6 md:p-10 overflow-y-auto max-h-screen">
-        {loadingData && (
-          <div className="bg-neutral-100 border border-neutral-200/60 rounded-xl p-3 mb-6 flex items-center justify-between">
-            <div className="flex items-center gap-2.5 text-neutral-600 text-xs font-mono">
-              <RefreshCw className="animate-spin" size={13} />
-              <span>SYNCING CURRENT SYSTEM PARAMETERS...</span>
+      {/* Main Content Workspace */}
+      <main className="flex-1 min-w-0 px-4 pt-4 pb-8 sm:px-6 lg:px-10 lg:py-8 lg:pb-12">
+        <div className="max-w-5xl mx-auto">
+          {/* Compact Mobile Header (hidden on Home where Dashboard has the profile hero) */}
+          {activeTab !== "dashboard" && (
+            <div className="flex lg:hidden items-center justify-between mb-5 pt-1 gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Open navigation menu"
+                  className="w-10 h-10 rounded-full bg-nav text-white flex items-center justify-center shrink-0 cursor-pointer shadow-[var(--shadow-soft)]"
+                >
+                  <Menu size={18} strokeWidth={2} />
+                </button>
+                <div className="min-w-0">
+                  <div className="text-[17px] font-semibold tracking-tight text-ink truncate">
+                    {currentNavItem.label}
+                  </div>
+                  <div className="text-[11px] text-ink-secondary truncate">
+                    {new Date().toLocaleDateString(undefined, {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => setTheme(theme === "light" ? "midnight" : "light")}
+                aria-label="Toggle color theme"
+                className="w-10 h-10 rounded-full bg-sage flex items-center justify-center text-ink cursor-pointer transition-colors hover:bg-sage-hover shrink-0"
+              >
+                {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+              </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {activeTab === "dashboard" && (
-          <Dashboard 
-            financialStats={aggregated.financial}
-            lifeStats={aggregated.life}
-            businessStats={aggregated.business}
-            transactions={transactions}
-            netWorthEntries={netWorthEntries}
-            lifeLogs={lifeLogs}
-            businessLogs={businessLogs}
-            aiDecisions={aiDecisions}
-            onNavigate={(tab) => setActiveTab(tab)}
-          />
-        )}
+          {/* Active Page View */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {activeTab === "dashboard" && (
+                <Dashboard
+                  financialStats={aggregated.financial}
+                  lifeStats={aggregated.life}
+                  businessStats={aggregated.business}
+                  transactions={transactions}
+                  netWorthEntries={netWorthEntries}
+                  lifeLogs={lifeLogs}
+                  businessLogs={businessLogs}
+                  aiDecisions={aiDecisions}
+                  onNavigate={navigate}
+                  theme={theme}
+                  onToggleTheme={() => setTheme(theme === "light" ? "midnight" : "light")}
+                  onOpenMenu={() => setMobileMenuOpen(true)}
+                />
+              )}
 
-        {activeTab === "ledger" && (
-          <Transactions userId={user.uid} />
-        )}
+              {activeTab === "ledger" && <Transactions />}
 
-        {activeTab === "finance-manager" && (
-          <FinanceManager userId={user.uid} transactions={transactions} />
-        )}
+              {activeTab === "finance-manager" && (
+                <FinanceManager transactions={transactions} />
+              )}
 
-        {activeTab === "networth" && (
-          <NetWorth userId={user.uid} transactions={transactions} />
-        )}
+              {activeTab === "networth" && (
+                <NetWorth transactions={transactions} />
+              )}
 
-        {activeTab === "businessos" && (
-          <BusinessOS userId={user.uid} />
-        )}
+              {activeTab === "businessos" && <BusinessOS />}
 
-        {activeTab === "lifeos" && (
-          <LifeOS userId={user.uid} />
-        )}
+              {activeTab === "lifeos" && <LifeOS />}
 
-        {activeTab === "ai" && (
-          <CFOAdvisor 
-            userId={user.uid}
-            financialContext={aggregated.financial}
-            lifeContext={aggregated.life}
-            businessContext={aggregated.business}
-          />
-        )}
+              {activeTab === "ai" && (
+                <CFOAdvisor
+                  financialContext={aggregated.financial}
+                  lifeContext={aggregated.life}
+                  businessContext={aggregated.business}
+                />
+              )}
 
-        {activeTab === "business-lab" && (
-          <BusinessIdeasLab userId={user.uid} />
-        )}
+              {activeTab === "business-lab" && <BusinessIdeasLab />}
 
-        {activeTab === "study" && (
-          <StudyCommandCenter userId={user.uid} />
-        )}
+              {activeTab === "study" && <StudyCommandCenter />}
 
-        {activeTab === "settings" && (
-          <Settings userId={user.uid} onLogout={handleLogout} />
-        )}
+              {activeTab === "settings" && (
+                <Settings theme={theme} setTheme={setTheme} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </main>
 
+      {/* Mobile Slide-Out Navigation Drawer (No Bottom Nav Bar) */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setMobileMenuOpen(false)}
+              className="lg:hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40"
+            />
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:hidden fixed top-3 bottom-3 left-3 w-[272px] max-w-[82vw] z-50 bg-nav rounded-[30px] p-4 text-white flex flex-col overflow-y-auto no-scrollbar"
+              style={{ boxShadow: "var(--shadow-dock)" }}
+            >
+              <div className="flex items-center justify-between gap-3 px-2 pt-2 pb-5 mb-2 border-b border-white/10">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-white text-[#111312] flex items-center justify-center font-semibold text-sm shrink-0">
+                    N
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-semibold tracking-tight text-white truncate">
+                      Nihab's Portal
+                    </div>
+                    <div className="text-[11px] text-white/50 truncate">
+                      Personal Life OS
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-1 py-2">
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => navigate(item.id)}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[18px] text-[13px] font-medium transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                        active
+                          ? "bg-nav-active-bg text-nav-active-fg font-semibold shadow-sm"
+                          : "text-nav-fg hover:text-white hover:bg-white/8"
+                      }`}
+                    >
+                      <Icon size={18} strokeWidth={active ? 2.2 : 1.75} className="shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-4 mt-2 border-t border-white/10 space-y-2">
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-white/8" role="group" aria-label="Currency switcher">
+                  {SUPPORTED_CURRENCIES.map((cur) => (
+                    <button
+                      key={cur.code}
+                      type="button"
+                      onClick={() => setSystemCurrencies(cur.code, cur.code)}
+                      className={`py-1.5 rounded-[10px] text-[11px] font-semibold transition-all cursor-pointer ${
+                        primaryCurrency === cur.code
+                          ? "bg-white text-[#111312]"
+                          : "text-white/60 hover:text-white"
+                      }`}
+                    >
+                      {cur.code}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-[16px] bg-white/8">
+                  <button
+                    onClick={() => setTheme("light")}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
+                      theme === "light"
+                        ? "bg-white text-[#111312] font-semibold"
+                        : "text-white/60 hover:text-white"
+                    }`}
+                  >
+                    <Sun size={13} />
+                    <span>Mint</span>
+                  </button>
+                  <button
+                    onClick={() => setTheme("midnight")}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
+                      theme === "midnight"
+                        ? "bg-white text-[#111312] font-semibold"
+                        : "text-white/60 hover:text-white"
+                    }`}
+                  >
+                    <Moon size={13} />
+                    <span>Night</span>
+                  </button>
+                </div>
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
