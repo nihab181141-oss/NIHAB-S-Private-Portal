@@ -10,6 +10,8 @@ import {
   patchCollectionItem,
   deleteCollectionItem,
 } from "../services/localStore";
+import { useCurrency } from "../context/CurrencyContext";
+import { formatMoney, getCurrency } from "../utils/currency";
 import {
   ArrowLeft,
   Save,
@@ -23,6 +25,7 @@ import {
   Sparkles,
   Box,
   TrendingUp,
+  AlertCircle,
 } from "lucide-react";
 import Markdown from "react-markdown";
 
@@ -32,6 +35,8 @@ interface WorkspaceProps {
 }
 
 export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps) {
+  const { primaryCurrency } = useCurrency();
+  const activeCurrency = getCurrency(primaryCurrency);
   const [idea, setIdea] = useState<BusinessIdea | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
@@ -39,6 +44,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [notesPreviewMode, setNotesPreviewMode] = useState(true);
 
   useEffect(() => {
@@ -79,22 +85,25 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
 
   const handleGenerateAIPlan = async () => {
     setIsGeneratingAI(true);
+    setAiError(null);
     try {
       const res = await fetch("/api/ai/business-planner", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ideaData: editData }),
+        body: JSON.stringify({ ideaData: editData, currency: primaryCurrency }),
       });
-      const data = await res.json();
-      if (data.analysis) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.analysis) {
         handleFieldChange("aiSummary", data.analysis);
         patchCollectionItem("businessIdeas", ideaId, {
           aiSummary: data.analysis,
           updatedAt: new Date().toISOString(),
         });
+      } else {
+        setAiError(data.error || "Unable to generate AI strategy analysis right now.");
       }
-    } catch (err) {
-      console.error("AI Gen Failed:", err);
+    } catch (err: any) {
+      setAiError(err?.message || "Connection error while generating strategy analysis.");
     } finally {
       setIsGeneratingAI(false);
     }
@@ -344,7 +353,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
                       projectedProfit >= 0 ? "text-ink" : "text-negative"
                     }`}
                   >
-                    ${projectedProfit.toLocaleString()}
+                    {formatMoney(projectedProfit, primaryCurrency)}
                   </p>
                 </div>
                 <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-card flex items-center justify-center text-ink shrink-0">
@@ -355,13 +364,13 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
               <div className="os-card-white p-4 sm:p-6 space-y-5">
                 <h2 className="text-[17px] font-semibold text-ink flex items-center gap-2">
                   <DollarSign size={18} />
-                  Financial Planning
+                  Financial Planning ({activeCurrency.code})
                 </h2>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-ink-secondary block">
-                      Startup Cost ($)
+                      Startup Cost ({activeCurrency.symbol})
                     </label>
                     <input
                       type="number"
@@ -377,7 +386,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-ink-secondary block">
-                      Monthly Expenses ($)
+                      Monthly Expenses ({activeCurrency.symbol})
                     </label>
                     <input
                       type="number"
@@ -393,7 +402,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-ink-secondary block">
-                      Revenue Forecast (Monthly $)
+                      Revenue Forecast (Monthly {activeCurrency.symbol})
                     </label>
                     <input
                       type="number"
@@ -409,7 +418,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-ink-secondary block">
-                      Funding Required ($)
+                      Funding Required ({activeCurrency.symbol})
                     </label>
                     <input
                       type="number"
@@ -527,6 +536,13 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
                   </span>
                 </button>
               </div>
+
+              {aiError && !isGeneratingAI && (
+                <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-negative-bg text-negative text-xs font-medium leading-relaxed">
+                  <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                  <span>{aiError}</span>
+                </div>
+              )}
 
               {editData.aiSummary ? (
                 <div className="bg-input p-4 sm:p-6 rounded-2xl os-markdown overflow-x-auto break-words">

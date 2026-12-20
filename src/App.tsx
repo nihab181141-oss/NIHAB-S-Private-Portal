@@ -601,6 +601,8 @@ function AppShell({
                 <CFOAdvisor
                   financialContext={aggregated.financial}
                   businessContext={aggregated.business}
+                  transactions={transactions}
+                  businessLogs={businessLogs}
                 />
               )}
 

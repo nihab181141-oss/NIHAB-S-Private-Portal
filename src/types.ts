@@ -10,6 +10,8 @@ export interface UserProfile {
   weeklyBudget?: number;
   primaryCurrency?: string; // e.g. "USD" or "BDT"
   inputCurrency?: string;   // e.g. "USD" or "BDT"
+  customIncomeCategories?: string[];
+  customExpenseCategories?: string[];
   createdAt: string;
 }
 

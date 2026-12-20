@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Plus,
   Trash2,
@@ -17,10 +17,15 @@ import {
   Coins,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { saveCollectionItem, deleteCollectionItem } from "../services/localStore";
+import {
+  saveCollectionItem,
+  deleteCollectionItem,
+  subscribeLocalProfile,
+} from "../services/localStore";
+import { getCategoriesForType, saveCustomCategory } from "../utils/categories";
 import { useCurrency } from "../context/CurrencyContext";
 import { convertAmount } from "../utils/currency";
-import { FinancialTransaction } from "../types";
+import { FinancialTransaction, UserProfile } from "../types";
 
 export interface LocalFinanceEntry {
   id: string;
@@ -73,7 +78,13 @@ interface FinanceManagerProps {
 
 export default function FinanceManager({ transactions }: FinanceManagerProps) {
   const { rates, primaryCurrency } = useCurrency();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [editingEntry, setEditingEntry] = useState<LocalFinanceEntry | null>(null);
+
+  useEffect(() => {
+    const unsub = subscribeLocalProfile(setProfile);
+    return () => unsub();
+  }, []);
 
   const entries: LocalFinanceEntry[] = (transactions || []).map((t) => ({
     id: t.id,
@@ -160,13 +171,15 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
       ? editingEntry.id
       : "tx_" + Date.now().toString(36) + Math.random().toString(36).substring(2, 5);
 
+    const savedCategory = saveCustomCategory(type, category.trim()) || category.trim();
+
     const payload: FinancialTransaction = {
       id: txId,
       amount: convertedAmount,
       originalAmount: numAmount,
       originalCurrency: currencyCode,
       type,
-      category: category.trim(),
+      category: savedCategory,
       notes: notes.trim(),
       description: description.trim(),
       date,
@@ -180,7 +193,10 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
   };
 
   const existingCategories = Array.from(new Set(entries.map((e) => e.category).filter(Boolean)));
-  const allSuggestedCategories = Array.from(new Set([...POPULAR_CATEGORIES, ...existingCategories]));
+  const typedCategories = getCategoriesForType(type, profile);
+  const allSuggestedCategories = Array.from(
+    new Set([...typedCategories, ...POPULAR_CATEGORIES, ...existingCategories])
+  );
 
   const totalIncome = entries.filter((e) => e.type === "income").reduce((s, e) => s + e.amount, 0);
   const totalExpense = entries.filter((e) => e.type === "expense").reduce((s, e) => s + e.amount, 0);
@@ -363,7 +379,7 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
                 className="os-input w-full px-3.5 py-3 text-[14px]"
               />
               <div className="flex flex-wrap gap-1.5 pt-1">
-                {allSuggestedCategories.slice(0, 8).map((cat) => (
+                {allSuggestedCategories.slice(0, 12).map((cat) => (
                   <button
                     key={cat}
                     type="button"

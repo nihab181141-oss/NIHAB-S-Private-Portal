@@ -11,6 +11,8 @@
         "weeklyBudget": { "type": "number" },
         "primaryCurrency": { "type": "string", "enum": ["BDT", "USD", "EUR"] },
         "inputCurrency": { "type": "string", "enum": ["BDT", "USD", "EUR"] },
+        "customIncomeCategories": { "type": "array", "description": "Up to 40 custom income categories" },
+        "customExpenseCategories": { "type": "array", "description": "Up to 40 custom expense categories" },
         "createdAt": { "type": "string", "maxLength": 64 },
         "updatedAt": { "type": "string", "maxLength": 64 },
         "ownerId": { "type": "string", "maxLength": 128 }

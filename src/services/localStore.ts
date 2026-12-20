@@ -178,6 +178,22 @@ function sanitizeCurrency(val?: string): "BDT" | "USD" | "EUR" {
   return "USD";
 }
 
+function sanitizeCategoryList(list?: string[]): string[] {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of list) {
+    const clean = String(item || "").trim().slice(0, 64);
+    const key = clean.toLowerCase();
+    if (clean && !seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+
 function sortCollection<K extends CollectionName>(
   name: K,
   items: CollectionTypeMap[K][]
@@ -342,6 +358,8 @@ async function migrateLocalDataOnce(uid: string, email: string): Promise<void> {
         weeklyBudget: Number(localProf.weeklyBudget) || 0,
         primaryCurrency: sanitizeCurrency(localProf.primaryCurrency),
         inputCurrency: sanitizeCurrency(localProf.inputCurrency),
+        customIncomeCategories: sanitizeCategoryList(localProf.customIncomeCategories),
+        customExpenseCategories: sanitizeCategoryList(localProf.customExpenseCategories),
         createdAt: (localProf.createdAt || new Date().toISOString()).slice(0, 64),
         updatedAt: new Date().toISOString(),
       });
@@ -650,6 +668,8 @@ export function saveLocalProfile(patch: Partial<UserProfile>): UserProfile {
       weeklyBudget: Number(next.weeklyBudget) || 0,
       primaryCurrency: sanitizeCurrency(next.primaryCurrency),
       inputCurrency: sanitizeCurrency(next.inputCurrency),
+      customIncomeCategories: sanitizeCategoryList(next.customIncomeCategories),
+      customExpenseCategories: sanitizeCategoryList(next.customExpenseCategories),
       createdAt: String(next.createdAt || new Date().toISOString()).slice(0, 64),
       updatedAt: new Date().toISOString(),
     };

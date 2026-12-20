@@ -5,9 +5,15 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { X, ArrowDownLeft, ArrowUpRight, AlertTriangle } from "lucide-react";
-import { FinancialTransaction } from "../types";
-import { saveCollectionItem } from "../services/localStore";
+import { X, ArrowDownLeft, ArrowUpRight, AlertTriangle, Plus, Check } from "lucide-react";
+import { FinancialTransaction, UserProfile } from "../types";
+import { saveCollectionItem, subscribeLocalProfile } from "../services/localStore";
+import {
+  getCategoriesForType,
+  isCustomCategory,
+  saveCustomCategory,
+  deleteCustomCategory,
+} from "../utils/categories";
 import { useCurrency } from "../context/CurrencyContext";
 import {
   SUPPORTED_CURRENCIES,
@@ -16,27 +22,6 @@ import {
   getCurrency,
   validateCurrencyAmount,
 } from "../utils/currency";
-
-const EXPENSE_CATEGORIES = [
-  "Food",
-  "Travel",
-  "Business Core",
-  "Education",
-  "Gym & Fitness",
-  "Studies & Books",
-  "Life & Subscriptions",
-  "Investment Outlay",
-  "Crypto Outlay",
-  "Miscellany",
-];
-
-const INCOME_CATEGORIES = [
-  "Salary",
-  "Freelancing Earnings",
-  "Business Profit Draw",
-  "Dividend/Yield",
-  "Miscellany",
-];
 
 interface QuickAddTransactionModalProps {
   isOpen: boolean;
@@ -52,24 +37,34 @@ export default function QuickAddTransactionModal({
   onSaved,
 }: QuickAddTransactionModalProps) {
   const { rates, primaryCurrency, inputCurrency } = useCurrency();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [type, setType] = useState<"income" | "expense">(initialType);
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(inputCurrency);
-  const [category, setCategory] = useState(
-    initialType === "income" ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]
-  );
+  const [category, setCategory] = useState("");
+  const [addingCustom, setAddingCustom] = useState(false);
+  const [customInput, setCustomInput] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const amountInputRef = useRef<HTMLInputElement>(null);
+  const customInputRef = useRef<HTMLInputElement>(null);
 
-  const categories = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  useEffect(() => {
+    const unsub = subscribeLocalProfile(setProfile);
+    return () => unsub();
+  }, []);
+
+  const categories = getCategoriesForType(type, profile);
 
   useEffect(() => {
     if (isOpen) {
       setType(initialType);
       setCurrency(inputCurrency);
-      setCategory(initialType === "income" ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
+      const list = getCategoriesForType(initialType, profile);
+      setCategory(list[0] || "Miscellany");
+      setAddingCustom(false);
+      setCustomInput("");
       setDate(new Date().toISOString().split("T")[0]);
       setAmount("");
       setNotes("");
@@ -77,6 +72,12 @@ export default function QuickAddTransactionModal({
       setTimeout(() => amountInputRef.current?.focus(), 60);
     }
   }, [isOpen, initialType, inputCurrency]);
+
+  useEffect(() => {
+    if (addingCustom) {
+      setTimeout(() => customInputRef.current?.focus(), 40);
+    }
+  }, [addingCustom]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -89,9 +90,28 @@ export default function QuickAddTransactionModal({
 
   const switchType = (next: "income" | "expense") => {
     setType(next);
-    const list = next === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    setAddingCustom(false);
+    setCustomInput("");
+    const list = getCategoriesForType(next, profile);
     if (!list.includes(category)) {
-      setCategory(list[0]);
+      setCategory(list[0] || "Miscellany");
+    }
+  };
+
+  const commitCustomCategory = () => {
+    const saved = saveCustomCategory(type, customInput);
+    if (!saved) return "";
+    setCategory(saved);
+    setCustomInput("");
+    setAddingCustom(false);
+    return saved;
+  };
+
+  const handleRemoveCustom = (cat: string) => {
+    deleteCustomCategory(type, cat);
+    if (category === cat) {
+      const remaining = getCategoriesForType(type, profile).filter((c) => c !== cat);
+      setCategory(remaining[0] || "Miscellany");
     }
   };
 
@@ -112,6 +132,16 @@ export default function QuickAddTransactionModal({
       return;
     }
 
+    // If user typed a custom category without clicking Add first, save it automatically
+    let chosenCategory = category;
+    if (customInput.trim()) {
+      const saved = commitCustomCategory();
+      if (saved) chosenCategory = saved;
+    }
+    if (!chosenCategory) {
+      chosenCategory = categories[0] || "Miscellany";
+    }
+
     const id = "tx_" + Date.now().toString(36) + Math.random().toString(36).substring(2, 7);
     const convertedAmount = convertAmount(parsedAmount, currency, primaryCurrency, rates);
 
@@ -121,10 +151,10 @@ export default function QuickAddTransactionModal({
       amount: convertedAmount,
       originalAmount: parsedAmount,
       originalCurrency: currency,
-      category,
+      category: chosenCategory,
       tags: ["quick-add"],
       notes: notes.trim(),
-      description: notes.trim() || category,
+      description: notes.trim() || chosenCategory,
       date,
       createdAt: new Date().toISOString(),
     };
@@ -159,7 +189,7 @@ export default function QuickAddTransactionModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.98 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="relative w-full sm:max-w-[440px] bg-card rounded-t-[30px] sm:rounded-[30px] p-5 sm:p-6 shadow-[var(--shadow-dock)] max-h-[92vh] overflow-y-auto custom-scrollbar"
+            className="relative w-full sm:max-w-[460px] bg-card rounded-t-[30px] sm:rounded-[30px] p-5 sm:p-6 shadow-[var(--shadow-dock)] max-h-[92vh] overflow-y-auto custom-scrollbar"
           >
             {/* Mobile drag handle */}
             <div className="sm:hidden w-10 h-1 rounded-full bg-track/70 mx-auto mb-4" />
@@ -274,30 +304,107 @@ export default function QuickAddTransactionModal({
                 )}
               </div>
 
-              {/* Category Chips */}
+              {/* Category Chips + Persistent Custom Category Input */}
               <div className="space-y-2">
-                <label className="text-xs font-medium text-ink-secondary block">
-                  Category
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-ink-secondary block">
+                    Category
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingCustom((prev) => !prev);
+                      setCustomInput("");
+                    }}
+                    className="text-[11px] font-semibold text-ink hover:underline cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <Plus size={12} strokeWidth={2.5} />
+                    <span>{addingCustom ? "Cancel" : "Add custom"}</span>
+                  </button>
+                </div>
+
                 <div className="flex flex-wrap gap-1.5">
                   {categories.map((cat) => {
                     const active = category === cat;
+                    const custom = isCustomCategory(type, cat, profile);
                     return (
-                      <button
+                      <div
                         key={cat}
-                        type="button"
-                        onClick={() => setCategory(cat)}
-                        className={`px-3 py-1.5 rounded-xl text-[12px] font-medium transition-colors cursor-pointer ${
+                        className={`inline-flex items-center rounded-xl text-[12px] font-medium transition-colors overflow-hidden ${
                           active
                             ? "bg-ink text-card"
                             : "bg-sage-soft text-ink-secondary hover:bg-sage hover:text-ink"
                         }`}
                       >
-                        {cat}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => setCategory(cat)}
+                          className="px-3 py-1.5 cursor-pointer"
+                        >
+                          {cat}
+                        </button>
+                        {custom && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveCustom(cat);
+                            }}
+                            aria-label={`Remove custom category ${cat}`}
+                            title="Remove custom category"
+                            className={`pr-2 py-1.5 pl-0.5 cursor-pointer transition-opacity opacity-70 hover:opacity-100 ${
+                              active ? "text-card" : "text-ink-secondary hover:text-negative"
+                            }`}
+                          >
+                            <X size={11} strokeWidth={2.5} />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
+
+                  {!addingCustom && (
+                    <button
+                      type="button"
+                      onClick={() => setAddingCustom(true)}
+                      className="px-3 py-1.5 rounded-xl text-[12px] font-semibold bg-card border border-dashed border-track text-ink hover:bg-sage-soft inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <Plus size={12} strokeWidth={2.5} />
+                      <span>Custom</span>
+                    </button>
+                  )}
                 </div>
+
+                {addingCustom && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      ref={customInputRef}
+                      type="text"
+                      maxLength={60}
+                      value={customInput}
+                      onChange={(e) => setCustomInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          commitCustomCategory();
+                        }
+                      }}
+                      placeholder={`New ${type} category (e.g. ${
+                        type === "income" ? "Agency Retainer" : "Facebook Ads"
+                      })`}
+                      className="os-input flex-1 min-w-0 py-2 px-3 text-[13px]"
+                    />
+                    <button
+                      type="button"
+                      disabled={!customInput.trim()}
+                      onClick={commitCustomCategory}
+                      className="os-btn-primary px-3.5 py-2 text-[12px] font-semibold shrink-0 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                    >
+                      <Check size={13} strokeWidth={2.5} />
+                      <span>Save</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Date & Note */}

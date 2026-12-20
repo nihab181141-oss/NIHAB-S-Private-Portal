@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
-import { AIDecisionLog } from "../types";
+import React, { useState, useEffect, useRef } from "react";
+import { AIDecisionLog, FinancialTransaction, BusinessLog } from "../types";
 import {
   subscribeCollection,
   saveCollectionItem,
 } from "../services/localStore";
+import { useCurrency } from "../context/CurrencyContext";
+import { formatMoney, getCurrency, convertAmount } from "../utils/currency";
 import {
   RefreshCw,
   Cpu,
@@ -17,6 +19,10 @@ import {
   Sparkles,
   Scale,
   TrendingUp,
+  AlertCircle,
+  MessageSquare,
+  Send,
+  Trash2,
 } from "lucide-react";
 
 interface CFOAdvisorProps {
@@ -36,7 +42,25 @@ interface CFOAdvisorProps {
     runway: number;
     customers: number;
   };
+  transactions?: FinancialTransaction[];
+  businessLogs?: BusinessLog[];
 }
+
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  timestamp: string;
+}
+
+const CHAT_STORAGE_KEY = "nihab_ai_chat_history_v1";
+
+const STARTER_PROMPTS = [
+  "আমার বর্তমান আর্থিক অবস্থা কেমন?",
+  "কোথায় খরচ কমালে সেভিংস বাড়বে?",
+  "আমার বিজনেস গ্রো করার ৩টা আইডিয়া দাও",
+  "একটা ভালো মাসিক বাজেট প্ল্যান করে দাও",
+];
 
 function SimpleMarkdown({ text }: { text: string }) {
   if (!text) return null;
@@ -128,23 +152,62 @@ function parseInlineFormatting(text: string) {
 export default function CFOAdvisor({
   financialContext,
   businessContext,
+  transactions = [],
+  businessLogs = [],
 }: CFOAdvisorProps) {
-  const [activeTab, setActiveTab] = useState<"cfo" | "decision" | "twin">("cfo");
+  const { primaryCurrency, rates } = useCurrency();
+  const activeCurrency = getCurrency(primaryCurrency);
+  const [activeTab, setActiveTab] = useState<"chat" | "cfo" | "decision" | "twin">("chat");
   const [decisionLogs, setDecisionLogs] = useState<AIDecisionLog[]>([]);
+
+  // Built-in AI Chat State (persisted locally for continuity)
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.slice(-40);
+      }
+    } catch {
+      // ignore invalid cache
+    }
+    return [];
+  });
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatMessages.slice(-40)));
+    } catch {
+      // ignore quota errors
+    }
+  }, [chatMessages]);
+
+  useEffect(() => {
+    if (activeTab === "chat") {
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [chatMessages.length, chatLoading, activeTab]);
 
   // AI CFO State
   const [cfoBriefing, setCfoBriefing] = useState<string>("");
+  const [cfoError, setCfoError] = useState<string | null>(null);
   const [generatingCfo, setGeneratingCfo] = useState(false);
   const [financialHealthScore, setFinancialHealthScore] = useState<number | null>(null);
 
   // Decision state
   const [decisionQuestion, setDecisionQuestion] = useState("");
   const [decisionAnswer, setDecisionAnswer] = useState("");
+  const [decisionError, setDecisionError] = useState<string | null>(null);
   const [decisionLoading, setDecisionLoading] = useState(false);
   const [questionType, setQuestionType] = useState("investment_expansion");
 
   // Digital Twin state
   const [twinInsights, setTwinInsights] = useState("");
+  const [twinError, setTwinError] = useState<string | null>(null);
   const [twinProjections, setTwinProjections] = useState<any[]>([]);
   const [twinLoading, setTwinLoading] = useState(false);
   const [scalingFactor, setScalingFactor] = useState("mrr_double");
@@ -189,22 +252,161 @@ export default function CFOAdvisor({
     }
   }, [decisionLogs]);
 
+  const buildRecentSummary = () => {
+    const lines: string[] = [];
+    const txAmt = (t: FinancialTransaction) =>
+      t.originalAmount !== undefined && t.originalCurrency
+        ? convertAmount(t.originalAmount, t.originalCurrency, primaryCurrency, rates)
+        : t.amount;
+
+    // Expense breakdown by category
+    const expenseByCat = new Map<string, number>();
+    let totalInc = 0;
+    let totalExp = 0;
+    transactions.forEach((t) => {
+      const amt = txAmt(t);
+      if (t.type === "income") {
+        totalInc += amt;
+      } else {
+        totalExp += amt;
+        const cat = t.category || "Uncategorized";
+        expenseByCat.set(cat, (expenseByCat.get(cat) || 0) + amt);
+      }
+    });
+
+    if (transactions.length > 0) {
+      lines.push(
+        `Total recorded income: ${formatMoney(totalInc, primaryCurrency)}, Total recorded expenses: ${formatMoney(totalExp, primaryCurrency)}`
+      );
+      const topCats = Array.from(expenseByCat.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6);
+      if (topCats.length > 0) {
+        lines.push(
+          `Top expense categories: ${topCats
+            .map(([cat, sum]) => `${cat} (${formatMoney(sum, primaryCurrency)})`)
+            .join(", ")}`
+        );
+      }
+      const recentTx = transactions.slice(0, 8);
+      lines.push("Recent transactions:");
+      recentTx.forEach((t) => {
+        lines.push(
+          `- ${t.date || ""} | ${t.type === "income" ? "Income" : "Expense"} | ${t.category || "General"} | ${formatMoney(txAmt(t), primaryCurrency)} | ${t.description || t.notes || ""}`
+        );
+      });
+    }
+
+    // Latest business log per venture
+    if (businessLogs.length > 0) {
+      const latestByBiz = new Map<string, BusinessLog>();
+      businessLogs.forEach((log) => {
+        const key = log.businessId || log.businessName || "__default__";
+        const existing = latestByBiz.get(key);
+        if (!existing || log.date > existing.date) {
+          latestByBiz.set(key, log);
+        }
+      });
+      lines.push("Businesses:");
+      latestByBiz.forEach((log) => {
+        const getField = (f: "revenue" | "profit" | "burnRate") => {
+          const origAmt = log.originalAmounts?.[f];
+          const origCur = log.originalCurrencies?.[f];
+          if (origAmt !== undefined && origCur) {
+            return convertAmount(origAmt, origCur, primaryCurrency, rates);
+          }
+          return log[f] || 0;
+        };
+        lines.push(
+          `- ${log.businessName || "Venture"} (${log.date}): Revenue ${formatMoney(
+            getField("revenue"),
+            primaryCurrency
+          )}, Profit ${formatMoney(getField("profit"), primaryCurrency)}, Burn ${formatMoney(
+            getField("burnRate"),
+            primaryCurrency
+          )}, Clients ${log.customers || 0}, Runway ${log.runway || 0} mo`
+        );
+      });
+    }
+
+    return lines.join("\n").slice(0, 2900);
+  };
+
+  const sendChatMessage = async (textOverride?: string) => {
+    const content = (textOverride ?? chatInput).trim();
+    if (!content || chatLoading) return;
+
+    const userMsg: ChatMessage = {
+      id: `u_${Date.now()}`,
+      role: "user",
+      text: content,
+      timestamp: new Date().toISOString(),
+    };
+    const nextHistory = [...chatMessages, userMsg];
+    setChatMessages(nextHistory);
+    if (!textOverride) setChatInput("");
+    setChatError(null);
+    setChatLoading(true);
+
+    try {
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currency: primaryCurrency,
+          messages: nextHistory.slice(-16).map((m) => ({ role: m.role, text: m.text })),
+          financialData: financialContext,
+          businessData: businessContext,
+          recentSummary: buildRecentSummary(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.reply) {
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `a_${Date.now()}`,
+            role: "assistant",
+            text: data.reply,
+            timestamp: new Date().toISOString(),
+          },
+        ]);
+      } else {
+        setChatError(data.error || "AI থেকে উত্তর পাওয়া যায়নি। আবার চেষ্টা করুন।");
+      }
+    } catch (err: any) {
+      setChatError(err?.message || "কানেকশন সমস্যার কারণে উত্তর পাওয়া যায়নি।");
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const clearChatHistory = () => {
+    setChatMessages([]);
+    setChatError(null);
+    try {
+      localStorage.removeItem(CHAT_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
   const generateCFODiagnostics = async () => {
     setGeneratingCfo(true);
-    setCfoBriefing("");
-    setFinancialHealthScore(null);
+    setCfoError(null);
     try {
       const res = await fetch("/api/ai/cfo-briefing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          currency: primaryCurrency,
           financialData: financialContext,
           businessData: businessContext,
         }),
       });
 
-      const data = await res.json();
-      if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.report) {
         setCfoBriefing(data.report);
 
         const scoreMatch =
@@ -232,11 +434,10 @@ export default function CFOAdvisor({
           timestamp: new Date().toISOString(),
         });
       } else {
-        throw new Error(data.error || "System CFO diagnostics failure.");
+        setCfoError(data.error || "Unable to run CFO diagnostics right now.");
       }
     } catch (err: any) {
-      console.error(err);
-      setCfoBriefing(`Unable to run diagnostics: ${err.message || "Connection error."}`);
+      setCfoError(err?.message || "Connection error while running CFO diagnostics.");
     } finally {
       setGeneratingCfo(false);
     }
@@ -247,12 +448,13 @@ export default function CFOAdvisor({
     if (!decisionQuestion.trim()) return;
 
     setDecisionLoading(true);
-    setDecisionAnswer("");
+    setDecisionError(null);
     try {
       const res = await fetch("/api/ai/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          currency: primaryCurrency,
           question: decisionQuestion,
           financialContext: {
             cash: financialContext.cashAndBanks,
@@ -263,8 +465,8 @@ export default function CFOAdvisor({
         }),
       });
 
-      const data = await res.json();
-      if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.recommendation) {
         setDecisionAnswer(data.recommendation);
 
         const id = "decision_" + Date.now();
@@ -277,11 +479,10 @@ export default function CFOAdvisor({
         });
         setDecisionQuestion("");
       } else {
-        throw new Error(data.error || "Simulated feedback failed.");
+        setDecisionError(data.error || "Unable to evaluate decision right now.");
       }
     } catch (err: any) {
-      console.error(err);
-      setDecisionAnswer(`Unable to evaluate decision: ${err.message || "Connection error."}`);
+      setDecisionError(err?.message || "Connection error while evaluating decision.");
     } finally {
       setDecisionLoading(false);
     }
@@ -289,13 +490,13 @@ export default function CFOAdvisor({
 
   const triggerDigitalTwinSimulation = async () => {
     setTwinLoading(true);
-    setTwinInsights("");
-    setTwinProjections([]);
+    setTwinError(null);
     try {
       const res = await fetch("/api/ai/simulate-twin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          currency: primaryCurrency,
           scenarios: { scalingFactor },
           currentFinancialStats: {
             netWorth: financialContext.netWorth,
@@ -309,15 +510,15 @@ export default function CFOAdvisor({
         }),
       });
 
-      const data = await res.json();
-      if (res.ok) {
-        setTwinInsights(data.insights);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && (data.insights || data.projections)) {
+        setTwinInsights(data.insights || "");
         if (data.projections) {
           setTwinProjections(data.projections);
         }
 
         const id = "twin_" + Date.now();
-        const combinedText = `${data.insights}\n=== JSON GRAPH DATAFEED ===\n${JSON.stringify(
+        const combinedText = `${data.insights || ""}\n=== JSON GRAPH DATAFEED ===\n${JSON.stringify(
           data.projections || []
         )}`;
         saveCollectionItem("aidecisions", {
@@ -328,11 +529,10 @@ export default function CFOAdvisor({
           timestamp: new Date().toISOString(),
         });
       } else {
-        throw new Error(data.error || "Simulation error.");
+        setTwinError(data.error || "Unable to run simulation right now.");
       }
     } catch (err: any) {
-      console.error(err);
-      setTwinInsights(`Unable to run simulation: ${err.message || "Connection error."}`);
+      setTwinError(err?.message || "Connection error while running simulation.");
     } finally {
       setTwinLoading(false);
     }
@@ -357,13 +557,19 @@ export default function CFOAdvisor({
             AI CFO Advisor
           </h1>
           <p className="text-sm text-ink-secondary mt-1">
-            Automated capital audits, decision analysis, and multi-year growth projections.
+            যে কোনো প্রশ্ন করুন—সব উত্তর পাবেন{" "}
+            <strong className="text-ink font-semibold">বাংলায়</strong> ও{" "}
+            <strong className="text-ink font-semibold">
+              {activeCurrency.code} ({activeCurrency.symbol})
+            </strong>{" "}
+            হিসাবে।
           </p>
         </div>
 
         {/* Segmented Tab Control */}
         <div className="inline-flex bg-sage-soft p-1 rounded-2xl w-full sm:w-auto self-start overflow-x-auto max-w-full no-scrollbar">
           {[
+            { id: "chat" as const, label: "AI Chat", icon: MessageSquare },
             { id: "cfo" as const, label: "CFO Audit", icon: Sparkles },
             { id: "decision" as const, label: "Decisions", icon: Scale },
             { id: "twin" as const, label: "Digital Twin", icon: TrendingUp },
@@ -388,6 +594,136 @@ export default function CFOAdvisor({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Main AI Workspace */}
         <div className="lg:col-span-2 space-y-5 min-w-0">
+          {/* TAB 0: BUILT-IN OPEN AI CHAT ASSISTANT */}
+          {activeTab === "chat" && (
+            <div className="os-card-white p-4 sm:p-6 flex flex-col min-h-[520px] max-h-[74vh] min-w-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-3 pb-4 border-b border-divider shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-2xl bg-sage flex items-center justify-center text-ink shrink-0">
+                    <Sparkles size={17} />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-[16px] font-semibold text-ink truncate">
+                      Nihab's AI Assistant
+                    </h2>
+                    <p className="text-[11.5px] text-ink-secondary truncate">
+                      বাংলায় উত্তর দেয় · অর্থনীতি, বিজনেস বা যে কোনো বিষয়ে জিজ্ঞেস করুন
+                    </p>
+                  </div>
+                </div>
+                {chatMessages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearChatHistory}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sage-soft hover:bg-sage text-ink-secondary hover:text-ink text-xs font-medium transition-colors cursor-pointer shrink-0"
+                    title="নতুন চ্যাট শুরু করুন"
+                  >
+                    <Trash2 size={13} />
+                    <span>নতুন চ্যাট</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Messages Stream */}
+              <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1 custom-scrollbar">
+                {chatMessages.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center py-8 px-2 space-y-5">
+                    <div className="space-y-1.5 max-w-md">
+                      <h3 className="text-[16px] font-semibold text-ink">
+                        কীভাবে সাহায্য করতে পারি, নিহাব?
+                      </h3>
+                      <p className="text-xs text-ink-secondary leading-relaxed">
+                        শুধু অডিট নয়—আয়-ব্যয়, বাজেট, ইনভেস্টমেন্ট, বিজনেস আইডিয়া, হিসাব কিংবা যে কোনো সাধারণ প্রশ্ন সরাসরি লিখুন।
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-lg">
+                      {STARTER_PROMPTS.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => sendChatMessage(prompt)}
+                          className="os-row-sage px-3.5 py-3 text-left text-xs font-medium text-ink cursor-pointer leading-snug"
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  chatMessages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-sm break-words ${
+                          msg.role === "user"
+                            ? "bg-ink text-card rounded-br-md"
+                            : "bg-input text-ink rounded-bl-md"
+                        }`}
+                      >
+                        {msg.role === "user" ? (
+                          <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+                        ) : (
+                          <SimpleMarkdown text={msg.text} />
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+
+                {chatLoading && (
+                  <div className="flex justify-start">
+                    <div className="bg-input text-ink-secondary rounded-2xl rounded-bl-md px-4 py-3 text-xs font-medium flex items-center gap-2">
+                      <RefreshCw size={13} className="animate-spin text-ink" />
+                      <span>বাংলায় উত্তর লিখছে...</span>
+                    </div>
+                  </div>
+                )}
+
+                {chatError && !chatLoading && (
+                  <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-negative-bg text-negative text-xs font-medium leading-relaxed">
+                    <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                    <span>{chatError}</span>
+                  </div>
+                )}
+
+                <div ref={chatEndRef} />
+              </div>
+
+              {/* Chat Composer */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendChatMessage();
+                }}
+                className="pt-3 border-t border-divider flex items-end gap-2 shrink-0"
+              >
+                <textarea
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      sendChatMessage();
+                    }
+                  }}
+                  placeholder="বাংলা, Banglish বা English-এ যা খুশি জিজ্ঞেস করুন..."
+                  rows={1}
+                  className="os-input flex-1 py-3 px-4 text-sm resize-none min-h-[46px] max-h-32 leading-snug"
+                />
+                <button
+                  type="submit"
+                  disabled={chatLoading || !chatInput.trim()}
+                  aria-label="Send message"
+                  className="os-btn-primary w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  <Send size={17} />
+                </button>
+              </form>
+            </div>
+          )}
+
           {/* TAB 1: CFO AUDIT */}
           {activeTab === "cfo" && (
             <div className="os-card-white p-4 sm:p-6 space-y-5 sm:space-y-6 min-w-0 overflow-hidden">
@@ -410,6 +746,13 @@ export default function CFOAdvisor({
                   <span>{generatingCfo ? "Analyzing..." : "Trigger Audit"}</span>
                 </button>
               </div>
+
+              {cfoError && !generatingCfo && (
+                <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-negative-bg text-negative text-xs font-medium leading-relaxed">
+                  <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                  <span>{cfoError}</span>
+                </div>
+              )}
 
               {generatingCfo && (
                 <div className="os-card-sage-soft py-14 px-6 flex flex-col items-center justify-center text-center space-y-3">
@@ -506,7 +849,9 @@ export default function CFOAdvisor({
                       required
                       value={decisionQuestion}
                       onChange={(e) => setDecisionQuestion(e.target.value)}
-                      placeholder="e.g., Should I upgrade my workstation for $3,500 or keep the cash in liquid reserves?"
+                      placeholder={`e.g., Should I upgrade my workstation for ${activeCurrency.symbol}${
+                        primaryCurrency === "BDT" ? "150,000" : "3,500"
+                      } or keep the cash in liquid reserves?`}
                       rows={3}
                       className="os-input w-full py-3 px-3.5 text-sm resize-y"
                     />
@@ -532,6 +877,13 @@ export default function CFOAdvisor({
                     </button>
                   </div>
                 </form>
+
+                {decisionError && !decisionLoading && (
+                  <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-negative-bg text-negative text-xs font-medium leading-relaxed">
+                    <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                    <span>{decisionError}</span>
+                  </div>
+                )}
               </div>
 
               {decisionAnswer && (
@@ -609,6 +961,13 @@ export default function CFOAdvisor({
                     </button>
                   </div>
                 </div>
+
+                {twinError && !twinLoading && (
+                  <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-negative-bg text-negative text-xs font-medium leading-relaxed">
+                    <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                    <span>{twinError}</span>
+                  </div>
+                )}
               </div>
 
               {(twinInsights || twinProjections.length > 0) && (
@@ -643,9 +1002,10 @@ export default function CFOAdvisor({
                               <div className="w-full flex items-end justify-center gap-1.5 sm:gap-2 flex-1">
                                 <div
                                   className="w-2.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
-                                  title={`Year ${proj.year} Conservative: $${(
-                                    proj.conservative || 0
-                                  ).toLocaleString()}`}
+                                  title={`Year ${proj.year} Conservative: ${formatMoney(
+                                    proj.conservative || 0,
+                                    primaryCurrency
+                                  )}`}
                                 >
                                   <div
                                     className="w-full bg-ink-muted rounded-full transition-all duration-500"
@@ -654,9 +1014,10 @@ export default function CFOAdvisor({
                                 </div>
                                 <div
                                   className="w-2.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
-                                  title={`Year ${proj.year} Realistic: $${(
-                                    proj.realistic || 0
-                                  ).toLocaleString()}`}
+                                  title={`Year ${proj.year} Realistic: ${formatMoney(
+                                    proj.realistic || 0,
+                                    primaryCurrency
+                                  )}`}
                                 >
                                   <div
                                     className="w-full bg-ink-secondary rounded-full transition-all duration-500"
@@ -665,9 +1026,10 @@ export default function CFOAdvisor({
                                 </div>
                                 <div
                                   className="w-2.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
-                                  title={`Year ${proj.year} Aggressive: $${(
-                                    proj.aggressive || 0
-                                  ).toLocaleString()}`}
+                                  title={`Year ${proj.year} Aggressive: ${formatMoney(
+                                    proj.aggressive || 0,
+                                    primaryCurrency
+                                  )}`}
                                 >
                                   <div
                                     className="w-full bg-ink rounded-full transition-all duration-500"

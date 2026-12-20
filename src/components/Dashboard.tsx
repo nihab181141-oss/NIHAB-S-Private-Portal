@@ -9,11 +9,9 @@ import {
   TrendingUp,
   Building2,
   ArrowUpRight,
-  Check,
   Sparkles,
   Sun,
   Moon,
-  Calendar,
   Activity,
   Target,
   Wallet,
@@ -101,17 +99,6 @@ export default function Dashboard({
       return convertAmount(origAmt, origCur, primaryCurrency, rates);
     }
     return b[field] || 0;
-  };
-
-  // Financial & business checklist
-  const [todoList, setTodoList] = useState([
-    { id: 1, text: "Review cash & investment allocation", checked: true },
-    { id: 2, text: "Log today's income and business expenses", checked: false },
-    { id: 3, text: "Update active venture revenue & runway", checked: false },
-  ]);
-
-  const toggleTodo = (id: number) => {
-    setTodoList((prev) => prev.map((t) => (t.id === id ? { ...t, checked: !t.checked } : t)));
   };
 
   // Portfolio status label
@@ -732,7 +719,7 @@ export default function Dashboard({
           </button>
         </div>
 
-        {/* RIGHT COLUMN (5 cols): Net Worth Card + Action Checklist + Recent Activity + Objectives */}
+        {/* RIGHT COLUMN (5 cols): Net Worth Card + Recent Activity + Objectives */}
         <div className="lg:col-span-5 space-y-5">
           {/* Pure White Net Worth Summary Card */}
           <section className="os-card-white p-5 sm:p-6 space-y-5 overflow-hidden">
@@ -815,57 +802,6 @@ export default function Dashboard({
                 <ArrowUpRight size={15} />
                 <span>Add Expense</span>
               </button>
-            </div>
-          </section>
-
-          {/* Financial & Business Checklist Card */}
-          <section className="os-card-sage-soft p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[15px] font-medium text-ink">
-                <Calendar size={16} />
-                <span>Portfolio Checklist</span>
-              </div>
-              <span className="text-[12px] text-ink-secondary tabular-nums">
-                {todoList.filter((t) => t.checked).length}/{todoList.length}
-              </span>
-            </div>
-
-            <p className="text-[13px] leading-relaxed text-ink-secondary">
-              Savings rate is{" "}
-              <strong className="text-ink font-semibold tabular-nums">
-                {financialStats.savingsRate}%
-              </strong>{" "}
-              with{" "}
-              <strong className="text-ink font-semibold tabular-nums">
-                {businessStats.customers}
-              </strong>{" "}
-              active clients across your business log.
-            </p>
-
-            <div className="space-y-2.5 pt-1">
-              {todoList.map((todo) => (
-                <button
-                  key={todo.id}
-                  type="button"
-                  onClick={() => toggleTodo(todo.id)}
-                  className="w-full flex items-center gap-3 p-3 rounded-[16px] bg-card/85 hover:bg-card text-left transition-colors cursor-pointer min-h-[46px]"
-                >
-                  <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                      todo.checked ? "bg-ink text-card" : "border border-track bg-transparent"
-                    }`}
-                  >
-                    {todo.checked && <Check size={12} strokeWidth={3} />}
-                  </span>
-                  <span
-                    className={`text-[13px] leading-snug ${
-                      todo.checked ? "line-through text-ink-muted" : "text-ink font-medium"
-                    }`}
-                  >
-                    {todo.text}
-                  </span>
-                </button>
-              ))}
             </div>
           </section>
 

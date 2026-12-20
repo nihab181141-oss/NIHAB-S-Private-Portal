@@ -6,10 +6,16 @@
 import React, { useState, useEffect } from "react";
 import {
   subscribeCollection,
+  subscribeLocalProfile,
   saveCollectionItem,
   deleteCollectionItem,
 } from "../services/localStore";
-import { FinancialTransaction } from "../types";
+import { FinancialTransaction, UserProfile } from "../types";
+import {
+  getCategoriesForType,
+  getAllCategories,
+  saveCustomCategory,
+} from "../utils/categories";
 import {
   Plus,
   Trash2,
@@ -20,6 +26,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   ArrowDownRight,
+  Check,
 } from "lucide-react";
 import { useCurrency } from "../context/CurrencyContext";
 import {
@@ -29,37 +36,26 @@ import {
   SUPPORTED_CURRENCIES,
 } from "../utils/currency";
 
-const CATEGORIES = [
-  "Food",
-  "Travel",
-  "Business Core",
-  "Education",
-  "Gym & Fitness",
-  "Studies & Books",
-  "Life & Subscriptions",
-  "Investment Outlay",
-  "Crypto Outlay",
-  "Salary",
-  "Freelancing Earnings",
-  "Dividend/Yield",
-  "Business Profit Draw",
-  "Miscellany",
-];
-
 export default function Transactions() {
   const { rates, primaryCurrency, inputCurrency } = useCurrency();
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
 
   // Form State
   const [amount, setAmount] = useState("");
   const [txCurrency, setTxCurrency] = useState(inputCurrency);
   const [type, setType] = useState<"income" | "expense">("expense");
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [category, setCategory] = useState("Food");
+  const [addingCustom, setAddingCustom] = useState(false);
+  const [customCategoryInput, setCustomCategoryInput] = useState("");
   const [notes, setNotes] = useState("");
   const [tagsInput, setTagsInput] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [warningMsg, setWarningMsg] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
+
+  const activeCategories = getCategoriesForType(type, profile);
+  const filterCategories = getAllCategories(profile);
 
   useEffect(() => {
     setTxCurrency(inputCurrency);
@@ -76,9 +72,28 @@ export default function Transactions() {
   }, [amount, txCurrency]);
 
   useEffect(() => {
-    const unsub = subscribeCollection("transactions", setTransactions);
-    return () => unsub();
+    const unsubTx = subscribeCollection("transactions", setTransactions);
+    const unsubProfile = subscribeLocalProfile(setProfile);
+    return () => {
+      unsubTx();
+      unsubProfile();
+    };
   }, []);
+
+  useEffect(() => {
+    const list = getCategoriesForType(type, profile);
+    if (!list.includes(category) && list.length > 0) {
+      setCategory(list[0]);
+    }
+  }, [type]);
+
+  const handleSaveCustomCategory = () => {
+    const saved = saveCustomCategory(type, customCategoryInput);
+    if (!saved) return;
+    setCategory(saved);
+    setCustomCategoryInput("");
+    setAddingCustom(false);
+  };
 
   const totalIncome = transactions
     .filter((t) => t.type === "income")
@@ -270,18 +285,60 @@ export default function Transactions() {
 
             {/* Category */}
             <div className="space-y-1.5">
-              <label className="text-[12px] font-medium text-ink-secondary block">Category</label>
+              <div className="flex items-center justify-between">
+                <label className="text-[12px] font-medium text-ink-secondary block">
+                  Category
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingCustom((prev) => !prev);
+                    setCustomCategoryInput("");
+                  }}
+                  className="text-[11px] font-semibold text-ink hover:underline cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Plus size={12} strokeWidth={2.5} />
+                  <span>{addingCustom ? "Cancel" : "New custom"}</span>
+                </button>
+              </div>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="os-input w-full px-3.5 py-3 text-[14px] cursor-pointer"
               >
-                {CATEGORIES.map((cat) => (
+                {activeCategories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
                 ))}
               </select>
+              {addingCustom && (
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={customCategoryInput}
+                    onChange={(e) => setCustomCategoryInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleSaveCustomCategory();
+                      }
+                    }}
+                    placeholder={`Add ${type} category...`}
+                    className="os-input flex-1 min-w-0 px-3 py-2 text-[13px]"
+                  />
+                  <button
+                    type="button"
+                    disabled={!customCategoryInput.trim()}
+                    onClick={handleSaveCustomCategory}
+                    className="os-btn-primary px-3 py-2 text-[12px] font-semibold shrink-0 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                  >
+                    <Check size={13} strokeWidth={2.5} />
+                    <span>Save</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Date */}
@@ -346,7 +403,7 @@ export default function Transactions() {
                 className="os-input px-3 py-2 text-[13px] font-medium cursor-pointer"
               >
                 <option value="All">All Categories</option>
-                {CATEGORIES.map((c) => (
+                {filterCategories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
