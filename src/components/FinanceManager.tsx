@@ -53,24 +53,18 @@ const CURRENCY_OPTIONS = [
   { symbol: "৳", label: "BDT (৳)" },
   { symbol: "$", label: "USD ($)" },
   { symbol: "€", label: "EUR (€)" },
-  { symbol: "£", label: "GBP (£)" },
-  { symbol: "₹", label: "INR (₹)" },
 ];
 
 const currencySymbolToCode: Record<string, string> = {
   "৳": "BDT",
   "$": "USD",
   "€": "EUR",
-  "£": "GBP",
-  "₹": "INR",
 };
 
 const currencyCodeToSymbol: Record<string, string> = {
   BDT: "৳",
   USD: "$",
   EUR: "€",
-  GBP: "£",
-  INR: "₹",
 };
 
 interface FinanceManagerProps {
@@ -206,7 +200,7 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
   return (
     <div className="space-y-6 text-ink pb-4">
       <div>
-        <h1 className="text-[30px] sm:text-[36px] font-medium tracking-[-0.03em] leading-tight text-ink">
+        <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
           Finance Manager
         </h1>
         <p className="text-[14px] text-ink-secondary mt-1">
@@ -229,14 +223,14 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
       </AnimatePresence>
 
       {/* Summary Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="os-card-white p-5 flex flex-col justify-between min-h-[126px]">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+        <div className="os-card-white p-5 flex flex-col justify-between min-h-[118px] sm:min-h-[126px] min-w-0 overflow-hidden">
           <div className="flex items-center justify-between text-[13px] font-medium text-ink-secondary">
             <span>Pool Balance</span>
-            <Coins size={16} className="text-ink" />
+            <Coins size={16} className="text-ink shrink-0" />
           </div>
           <div
-            className={`text-[28px] font-medium tracking-[-0.03em] tabular-nums mt-4 ${
+            className={`os-kpi text-[clamp(1.4rem,3.8vw,1.9rem)] mt-3 break-words ${
               balance >= 0 ? "text-ink" : "text-negative"
             }`}
           >
@@ -245,23 +239,23 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
           </div>
         </div>
 
-        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[126px]">
+        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[118px] sm:min-h-[126px] min-w-0 overflow-hidden">
           <div className="flex items-center justify-between text-[13px] font-medium text-ink-secondary">
             <span>Total Income</span>
-            <ArrowUpRight size={16} className="text-positive" />
+            <ArrowUpRight size={16} className="text-positive shrink-0" />
           </div>
-          <div className="text-[28px] font-medium tracking-[-0.03em] text-positive tabular-nums mt-4">
+          <div className="os-kpi text-[clamp(1.4rem,3.8vw,1.9rem)] text-positive mt-3 break-words">
             {currencySymbol}
             {totalIncome.toLocaleString()}
           </div>
         </div>
 
-        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[126px]">
+        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[118px] sm:min-h-[126px] min-w-0 overflow-hidden">
           <div className="flex items-center justify-between text-[13px] font-medium text-ink-secondary">
             <span>Total Expenses</span>
-            <ArrowDownRight size={16} className="text-negative" />
+            <ArrowDownRight size={16} className="text-negative shrink-0" />
           </div>
-          <div className="text-[28px] font-medium tracking-[-0.03em] text-negative tabular-nums mt-4">
+          <div className="os-kpi text-[clamp(1.4rem,3.8vw,1.9rem)] text-negative mt-3 break-words">
             {currencySymbol}
             {totalExpense.toLocaleString()}
           </div>
@@ -315,8 +309,8 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="col-span-1 space-y-1.5">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2.5">
+              <div className="min-[380px]:col-span-1 space-y-1.5">
                 <label className="text-[12px] font-medium text-ink-secondary block">Currency</label>
                 <select
                   value={currencySymbol}
@@ -330,7 +324,7 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
                   ))}
                 </select>
               </div>
-              <div className="col-span-2 space-y-1.5">
+              <div className="min-[380px]:col-span-2 space-y-1.5">
                 <label className="text-[12px] font-medium text-ink-secondary block">Amount</label>
                 <input
                   type="number"

@@ -22,10 +22,10 @@
   --surface-border: rgba(17, 21, 19, 0.08);
   --surface-divider: rgba(17, 21, 19, 0.07);
 
-  /* Ink / Typography */
-  --ink-primary: #111413;           /* Almost-black primary text & icons */
-  --ink-secondary: #53615c;         /* Muted grey-green secondary text */
-  --ink-muted: #6e7d77;             /* Soft caption / meta text (AA-safe on white & light sage) */
+  /* Ink / Typography — crisp, high-contrast editorial legibility */
+  --ink-primary: #0b0e0d;           /* Deep obsidian-ink for unmistakable headlines & KPIs */
+  --ink-secondary: #394742;         /* Rich slate-sage secondary copy, easy to scan on sage */
+  --ink-muted: #52625c;             /* Crisp AA+ caption / metadata text */
 
   /* Navigation Dock (Always minimalist near-black with white active state) */
   --nav-bg: #111312;
@@ -81,9 +81,9 @@
   --surface-border: rgba(235, 243, 240, 0.09);
   --surface-divider: rgba(235, 243, 240, 0.07);
 
-  --ink-primary: #eef4f1;
-  --ink-secondary: #a2b1ab;
-  --ink-muted: #7f8f88;
+  --ink-primary: #f3f8f5;
+  --ink-secondary: #b7c8c2;
+  --ink-muted: #93a69f;
 
   --nav-bg: #0a0d0c;
   --nav-fg: rgba(238, 244, 241, 0.52);
@@ -123,6 +123,7 @@
 }
 
 @theme {
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -154,6 +155,14 @@
 
 @layer base {
   html,
+  body,
+  #root {
+    min-height: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  html,
   body {
     font-family: var(--font-sans);
     color: var(--ink-primary);
@@ -162,10 +171,47 @@
       radial-gradient(circle at 12% 8%, var(--canvas-top) 0%, transparent 52%),
       radial-gradient(circle at 88% 18%, var(--canvas-bottom) 0%, transparent 48%),
       linear-gradient(180deg, var(--canvas-top) 0%, var(--canvas-bg) 52%, var(--canvas-bottom) 100%);
-    background-attachment: fixed;
+    background-repeat: no-repeat;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    letter-spacing: -0.008em;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Eye-catching editorial display hierarchy applied across every page */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    color: var(--ink-primary);
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-weight: 700;
+    letter-spacing: -0.032em;
+    line-height: 1.08;
+  }
+
+  h2 {
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.18;
+  }
+
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+  }
+
+  @media (min-width: 1024px) {
+    html,
+    body {
+      background-attachment: fixed;
+    }
   }
 
   * {
@@ -282,42 +328,64 @@
 }
 
 .tabular-nums {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.os-kpi {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.08;
+}
+
+.os-label {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
 }
 
 /* Clean Markdown typography inside AI & Notes cards */
 .os-markdown h1 {
-  font-size: 1.25rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
   font-weight: 700;
+  letter-spacing: -0.025em;
   color: var(--ink-primary);
-  margin-top: 1.25rem;
+  margin-top: 1.35rem;
   margin-bottom: 0.5rem;
 }
 
 .os-markdown h2 {
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--ink-primary);
-  margin-top: 1.15rem;
-  margin-bottom: 0.4rem;
+  margin-top: 1.2rem;
+  margin-bottom: 0.45rem;
   padding-bottom: 0.35rem;
   border-bottom: 1px solid var(--surface-divider);
 }
 
 .os-markdown h3,
 .os-markdown h4 {
-  font-size: 0.92rem;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
   font-weight: 600;
   color: var(--ink-primary);
-  margin-top: 0.9rem;
+  margin-top: 0.95rem;
   margin-bottom: 0.3rem;
 }
 
 .os-markdown p {
-  font-size: 0.875rem;
-  line-height: 1.65;
+  font-size: 0.9rem;
+  line-height: 1.68;
   color: var(--ink-secondary);
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.7rem;
 }
 
 .os-markdown ul,

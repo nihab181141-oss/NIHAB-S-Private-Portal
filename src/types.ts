@@ -65,23 +65,12 @@ export interface FinancialTransaction {
   createdAt: string;
 }
 
-export interface LifeLog {
-  id: string; // YYYY-MM-DD
-  date: string; // YYYY-MM-DD
-  studyHours: number;
-  gym: boolean;
-  sleepHours: number;
-  prayersCount: number; // 0-5
-  quranPages: number;
-  productivityScore: number; // 0-100
-  dailyHabits: string[];
-  lifeScore: number; // calculated 0-100
-  updatedAt: string;
-}
-
 export interface BusinessLog {
-  id: string; // YYYY-MM-DD or MM-YYYY
+  id: string; // e.g. `${businessId}_${YYYY-MM}` or legacy `YYYY-MM`
   date: string;
+  businessId?: string;
+  businessName?: string;
+  businessLogoUrl?: string;
   revenue: number;
   profit: number;
   burnRate: number;
@@ -107,19 +96,6 @@ export interface AIDecisionLog {
   answer: string;
   type: "query" | "cfo_briefing" | "what_if" | "decision";
   timestamp: string;
-}
-
-export interface StudyTask {
-  id: string;
-  title: string;
-  subject: string;
-  goalLevel: "daily" | "weekly" | "monthly" | "exam";
-  priority: "low" | "medium" | "high" | "critical";
-  status: "pending" | "completed" | "archived";
-  dueDate: string | null;
-  dueTime: string | null;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface BusinessIdea {

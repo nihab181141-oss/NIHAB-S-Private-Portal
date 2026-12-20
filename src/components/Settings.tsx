@@ -97,7 +97,7 @@ export default function Settings({ theme, setTheme }: SettingsProps) {
   const handleResetAll = () => {
     if (
       !window.confirm(
-        "This will permanently clear all locally stored transactions, wealth entries, habits, study tasks, business records, and preferences. Continue?"
+        "This will permanently clear all locally stored transactions, portfolio entries, business records, ventures, and preferences. Continue?"
       )
     ) {
       return;
@@ -115,11 +115,11 @@ export default function Settings({ theme, setTheme }: SettingsProps) {
   };
 
   return (
-    <div id="settings-view" className="space-y-6 max-w-6xl mx-auto pb-8 text-left">
+    <div id="settings-view" className="space-y-5 sm:space-y-6 w-full pb-8 text-left">
       {/* Page Title */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-[1.08] text-ink">
+        <div className="min-w-0">
+          <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
             Settings
           </h1>
           <p className="text-sm text-ink-secondary mt-1">
@@ -137,16 +137,16 @@ export default function Settings({ theme, setTheme }: SettingsProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Main Preferences */}
-        <div className="lg:col-span-2 space-y-5">
+        <div className="lg:col-span-2 space-y-5 min-w-0">
           {/* Theme Appearance Card */}
-          <div className="os-card-white p-6 space-y-4">
+          <div className="os-card-white p-4 sm:p-6 space-y-4 min-w-0 overflow-hidden">
             <div>
               <h2 className="text-[17px] font-semibold text-ink">Appearance</h2>
               <p className="text-xs text-ink-secondary mt-0.5">
                 Choose between soft pastel mint or dark midnight sage.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setTheme("light")}
@@ -206,7 +206,7 @@ export default function Settings({ theme, setTheme }: SettingsProps) {
           </div>
 
           {/* Budget & Currency Form */}
-          <div className="os-card-white p-6">
+          <div className="os-card-white p-4 sm:p-6 min-w-0 overflow-hidden">
             <div className="flex items-center gap-2 mb-5">
               <Sliders size={17} className="text-ink" />
               <h2 className="text-[17px] font-semibold text-ink">Budgets & Currency</h2>
@@ -320,7 +320,7 @@ export default function Settings({ theme, setTheme }: SettingsProps) {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="os-btn-primary px-6 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+                  className="os-btn-primary w-full sm:w-auto px-6 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {saving ? "Saving..." : "Save Preferences"}
                 </button>
@@ -330,15 +330,20 @@ export default function Settings({ theme, setTheme }: SettingsProps) {
         </div>
 
         {/* Right: Local Data Management */}
-        <div className="space-y-5">
-          <div className="os-card-sage p-6 space-y-5">
+        <div className="space-y-5 min-w-0">
+          <div className="os-card-sage p-4 sm:p-6 space-y-5 min-w-0 overflow-hidden">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-card flex items-center justify-center text-ink">
-                <HardDrive size={18} />
-              </div>
+              <img
+                src={theme === "midnight" ? "/logo-light.png" : "/logo-dark.png"}
+                alt="Nihab's Portal logo"
+                className="w-10 h-10 object-contain bg-transparent shrink-0"
+              />
               <div>
-                <h2 className="text-[16px] font-semibold text-ink">Local Data</h2>
-                <p className="text-xs text-ink-secondary">Stored in this browser</p>
+                <h2 className="text-[16px] font-semibold text-ink">Nihab's Portal</h2>
+                <p className="text-xs text-ink-secondary flex items-center gap-1">
+                  <HardDrive size={12} />
+                  Stored locally in this browser
+                </p>
               </div>
             </div>
 

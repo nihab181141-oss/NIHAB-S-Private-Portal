@@ -9,32 +9,27 @@ import {
   BusinessIdea,
   BusinessLog,
   FinancialTransaction,
-  LifeLog,
-  StudyTask,
   UserProfile,
 } from "../types";
 
 export type CollectionName =
   | "transactions"
   | "networth"
-  | "lifelogs"
   | "businesslogs"
   | "aidecisions"
-  | "businessIdeas"
-  | "studyTasks";
+  | "businessIdeas";
 
 export interface CollectionTypeMap {
   transactions: FinancialTransaction;
   networth: AssetLiabilityEntry;
-  lifelogs: LifeLog;
   businesslogs: BusinessLog;
   aidecisions: AIDecisionLog;
   businessIdeas: BusinessIdea;
-  studyTasks: StudyTask;
 }
 
 const STORAGE_PREFIX = "nihab_lifeos_v2_";
 const PROFILE_KEY = `${STORAGE_PREFIX}profile`;
+const BUSINESSES_KEY = `${STORAGE_PREFIX}businesses`;
 
 type Listener = () => void;
 const listeners = new Map<string, Set<Listener>>();
@@ -105,7 +100,6 @@ function sortCollection<K extends CollectionName>(name: K, items: CollectionType
         return (b.createdAt || "").localeCompare(a.createdAt || "");
       }) as CollectionTypeMap[K][];
     case "networth":
-    case "lifelogs":
     case "businesslogs":
       return (list as { date?: string }[]).sort((a, b) =>
         (b.date || "").localeCompare(a.date || "")
@@ -115,7 +109,6 @@ function sortCollection<K extends CollectionName>(name: K, items: CollectionType
         (b.timestamp || "").localeCompare(a.timestamp || "")
       ) as CollectionTypeMap[K][];
     case "businessIdeas":
-    case "studyTasks":
       return (list as { createdAt?: string }[]).sort((a, b) =>
         (b.createdAt || "").localeCompare(a.createdAt || "")
       ) as CollectionTypeMap[K][];
@@ -221,17 +214,63 @@ export function subscribeLocalProfile(callback: (profile: UserProfile) => void):
   });
 }
 
+export interface StoredBusiness {
+  id: string;
+  name: string;
+  shortCode: string;
+  tagline: string;
+  logoUrl?: string;
+  updatedAt?: string;
+}
+
+export function getStoredBusinesses(): StoredBusiness[] | null {
+  const raw = readRaw<StoredBusiness[] | null>(BUSINESSES_KEY, null);
+  return Array.isArray(raw) ? raw : null;
+}
+
+export function saveStoredBusinesses(items: StoredBusiness[]): void {
+  writeRaw(BUSINESSES_KEY, items);
+}
+
+export function subscribeStoredBusinesses(
+  callback: (items: StoredBusiness[] | null) => void
+): () => void {
+  callback(getStoredBusinesses());
+  return subscribeKey(BUSINESSES_KEY, () => {
+    callback(getStoredBusinesses());
+  });
+}
+
+export function syncBusinessMetaInLogs(businessId: string, name: string, logoUrl?: string): void {
+  const key = `${STORAGE_PREFIX}businesslogs`;
+  const existing = getCollection("businesslogs");
+  let changed = false;
+  const updated = existing.map((log) => {
+    if (log.businessId === businessId) {
+      changed = true;
+      return {
+        ...log,
+        businessName: name,
+        businessLogoUrl: logoUrl,
+      };
+    }
+    return log;
+  });
+  if (changed) {
+    writeRaw(key, sortCollection("businesslogs", updated));
+  }
+}
+
 export function exportLocalSnapshot(): string {
   const snapshot = {
     exportedAt: new Date().toISOString(),
     profile: getLocalProfile(),
+    businesses: getStoredBusinesses() || [],
     transactions: getCollection("transactions"),
     networth: getCollection("networth"),
-    lifelogs: getCollection("lifelogs"),
     businesslogs: getCollection("businesslogs"),
     aidecisions: getCollection("aidecisions"),
     businessIdeas: getCollection("businessIdeas"),
-    studyTasks: getCollection("studyTasks"),
   };
   return JSON.stringify(snapshot, null, 2);
 }
@@ -240,15 +279,14 @@ export function clearAllLocalData(): void {
   const names: CollectionName[] = [
     "transactions",
     "networth",
-    "lifelogs",
     "businesslogs",
     "aidecisions",
     "businessIdeas",
-    "studyTasks",
   ];
   names.forEach((name) => {
     writeRaw(`${STORAGE_PREFIX}${name}`, []);
   });
+  writeRaw(BUSINESSES_KEY, null);
   writeRaw(PROFILE_KEY, {
     ...DEFAULT_PROFILE,
     createdAt: new Date().toISOString(),

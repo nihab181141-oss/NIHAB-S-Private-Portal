@@ -7,7 +7,6 @@ import React, { useState, useEffect } from "react";
 import {
   FinancialTransaction,
   AssetLiabilityEntry,
-  LifeLog,
   BusinessLog,
   AIDecisionLog,
   UserProfile,
@@ -17,17 +16,16 @@ import {
   subscribeLocalProfile,
 } from "./services/localStore";
 
-// Component Panel Imports (all existing modules preserved)
+// Focused Financial, Portfolio & Business Modules
 import Dashboard from "./components/Dashboard";
 import Transactions from "./components/Transactions";
 import NetWorth from "./components/NetWorth";
-import LifeOS from "./components/LifeOS";
 import BusinessOS from "./components/BusinessOS";
 import CFOAdvisor from "./components/CFOAdvisor";
 import Settings from "./components/Settings";
 import FinanceManager from "./components/FinanceManager";
 import BusinessIdeasLab from "./components/BusinessIdeasLab";
-import StudyCommandCenter from "./components/StudyCommandCenter";
+import LiveLocalClock from "./components/LiveLocalClock";
 
 // Currency context
 import { CurrencyProvider, useCurrency } from "./context/CurrencyContext";
@@ -40,9 +38,7 @@ import {
   Coins,
   Wallet,
   Building2,
-  Lightbulb,
-  Heart,
-  GraduationCap,
+  Briefcase,
   Sparkles,
   Settings as SettingsIcon,
   Sun,
@@ -55,22 +51,25 @@ import { motion, AnimatePresence } from "motion/react";
 interface NavItem {
   id: string;
   label: string;
-  shortLabel: string;
   icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
-  group: "core" | "finance" | "work" | "system";
+  group: "portfolio" | "business" | "system";
 }
 
+const NAV_GROUPS: { id: NavItem["group"]; label: string }[] = [
+  { id: "portfolio", label: "Finance & Portfolio" },
+  { id: "business", label: "Business" },
+  { id: "system", label: "System" },
+];
+
 const NAV_ITEMS: NavItem[] = [
-  { id: "dashboard", label: "Home", shortLabel: "Home", icon: Home, group: "core" },
-  { id: "ledger", label: "Finance Ledger", shortLabel: "Ledger", icon: ArrowLeftRight, group: "finance" },
-  { id: "finance-manager", label: "Finance Manager", shortLabel: "Manager", icon: Coins, group: "finance" },
-  { id: "networth", label: "Net Worth", shortLabel: "Wealth", icon: Wallet, group: "finance" },
-  { id: "lifeos", label: "Life OS", shortLabel: "Life", icon: Heart, group: "core" },
-  { id: "study", label: "Study Center", shortLabel: "Study", icon: GraduationCap, group: "core" },
-  { id: "businessos", label: "Business OS", shortLabel: "Business", icon: Building2, group: "work" },
-  { id: "business-lab", label: "Ideas Lab", shortLabel: "Ideas", icon: Lightbulb, group: "work" },
-  { id: "ai", label: "AI CFO Advisor", shortLabel: "Advisor", icon: Sparkles, group: "work" },
-  { id: "settings", label: "Settings", shortLabel: "Settings", icon: SettingsIcon, group: "system" },
+  { id: "dashboard", label: "Overview", icon: Home, group: "portfolio" },
+  { id: "ledger", label: "Ledger", icon: ArrowLeftRight, group: "portfolio" },
+  { id: "finance-manager", label: "Accounts", icon: Coins, group: "portfolio" },
+  { id: "networth", label: "Net Worth", icon: Wallet, group: "portfolio" },
+  { id: "businessos", label: "Business OS", icon: Building2, group: "business" },
+  { id: "business-lab", label: "Ventures", icon: Briefcase, group: "business" },
+  { id: "ai", label: "AI CFO", icon: Sparkles, group: "business" },
+  { id: "settings", label: "Settings", icon: SettingsIcon, group: "system" },
 ];
 
 export default function App() {
@@ -99,7 +98,6 @@ export default function App() {
   // Real-time local reactive streams
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [netWorthEntries, setNetWorthEntries] = useState<AssetLiabilityEntry[]>([]);
-  const [lifeLogs, setLifeLogs] = useState<LifeLog[]>([]);
   const [businessLogs, setBusinessLogs] = useState<BusinessLog[]>([]);
   const [aiDecisions, setAiDecisions] = useState<AIDecisionLog[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -107,7 +105,6 @@ export default function App() {
   useEffect(() => {
     const unsubTx = subscribeCollection("transactions", setTransactions);
     const unsubNw = subscribeCollection("networth", setNetWorthEntries);
-    const unsubLife = subscribeCollection("lifelogs", setLifeLogs);
     const unsubBiz = subscribeCollection("businesslogs", setBusinessLogs);
     const unsubAi = subscribeCollection("aidecisions", setAiDecisions);
     const unsubProfile = subscribeLocalProfile(setProfile);
@@ -115,7 +112,6 @@ export default function App() {
     return () => {
       unsubTx();
       unsubNw();
-      unsubLife();
       unsubBiz();
       unsubAi();
       unsubProfile();
@@ -129,7 +125,6 @@ export default function App() {
         setActiveTab={setActiveTab}
         transactions={transactions}
         netWorthEntries={netWorthEntries}
-        lifeLogs={lifeLogs}
         businessLogs={businessLogs}
         aiDecisions={aiDecisions}
         profile={profile}
@@ -145,7 +140,6 @@ interface AppShellProps {
   setActiveTab: (tab: string) => void;
   transactions: FinancialTransaction[];
   netWorthEntries: AssetLiabilityEntry[];
-  lifeLogs: LifeLog[];
   businessLogs: BusinessLog[];
   aiDecisions: AIDecisionLog[];
   profile: UserProfile | null;
@@ -153,12 +147,24 @@ interface AppShellProps {
   setTheme: (t: "light" | "midnight") => void;
 }
 
+function BrandMark({ size = 40 }: { size?: number }) {
+  return (
+    <img
+      src="/logo-light.png"
+      alt="Nihab's Portal logo"
+      width={size}
+      height={size}
+      className="object-contain bg-transparent shrink-0"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
 function AppShell({
   activeTab,
   setActiveTab,
   transactions,
   netWorthEntries,
-  lifeLogs,
   businessLogs,
   aiDecisions,
   profile,
@@ -176,8 +182,12 @@ function AppShell({
 
   const getNwField = (entry: AssetLiabilityEntry | null, field: keyof AssetLiabilityEntry) => {
     if (!entry) return 0;
-    const origAmt = entry.originalAmounts?.[field as keyof NonNullable<AssetLiabilityEntry["originalAmounts"]>];
-    const origCur = entry.originalCurrencies?.[field as keyof NonNullable<AssetLiabilityEntry["originalCurrencies"]>];
+    const origAmt =
+      entry.originalAmounts?.[field as keyof NonNullable<AssetLiabilityEntry["originalAmounts"]>];
+    const origCur =
+      entry.originalCurrencies?.[
+        field as keyof NonNullable<AssetLiabilityEntry["originalCurrencies"]>
+      ];
     if (origAmt !== undefined && origCur) {
       return convertAmount(origAmt, origCur, primaryCurrency, rates);
     }
@@ -220,7 +230,9 @@ function AppShell({
       : 0;
     const receiveVal = getNwField(activeNw, "receivables");
     const liabVal = getNwField(activeNw, "liabilities");
-    const baseNetWorth = activeNw ? cashVal - txRunningAdjustment + investVal + receiveVal - liabVal : 0;
+    const baseNetWorth = activeNw
+      ? cashVal - txRunningAdjustment + investVal + receiveVal - liabVal
+      : 0;
     const nwVal = baseNetWorth + txRunningAdjustment;
 
     const totalIncome = transactions
@@ -241,24 +253,28 @@ function AppShell({
     const weeklyBudget = profile?.weeklyBudget || 0;
     const remainingBudget = weeklyBudget > 0 ? Math.max(0, weeklyBudget - recentExpenses) : 0;
 
-    const studyHours =
-      lifeLogs.length > 0
-        ? lifeLogs.reduce((sum, l) => sum + l.studyHours, 0) / lifeLogs.length
-        : 0;
-    const productivity =
-      lifeLogs.length > 0
-        ? lifeLogs.reduce((sum, l) => sum + l.productivityScore, 0) / lifeLogs.length
-        : 0;
-    const consistency =
-      lifeLogs.length > 0
-        ? (lifeLogs.filter((l) => l.lifeScore >= 70).length / lifeLogs.length) * 100
-        : 0;
-    const overallLifeScore =
-      lifeLogs.length > 0
-        ? lifeLogs.reduce((sum, l) => sum + l.lifeScore, 0) / lifeLogs.length
-        : 0;
+    // Group by businessId (or legacy key) and pick the latest month for each business
+    const latestByBiz = new Map<string, BusinessLog>();
+    businessLogs.forEach((log) => {
+      const key = log.businessId || "__default__";
+      const existing = latestByBiz.get(key);
+      if (!existing || log.date > existing.date || (log.date === existing.date && (log.updatedAt || "") > (existing.updatedAt || ""))) {
+        latestByBiz.set(key, log);
+      }
+    });
+    const latestBizLogs = Array.from(latestByBiz.values());
 
-    const activeBiz = businessLogs[0] || null;
+    const bizRevenue = latestBizLogs.reduce((sum, log) => sum + getBizField(log, "revenue"), 0);
+    const bizProfit = latestBizLogs.reduce((sum, log) => sum + getBizField(log, "profit"), 0);
+    const bizBurn = latestBizLogs.reduce((sum, log) => sum + getBizField(log, "burnRate"), 0);
+    const bizCustomers = latestBizLogs.reduce((sum, log) => sum + (log.customers || 0), 0);
+    const bizRunway = latestBizLogs.length > 0
+      ? Math.max(...latestBizLogs.map((log) => log.runway || 0))
+      : 0;
+    const bizKpis = latestBizLogs
+      .map((log) => (log.kpis ? (log.businessName ? `${log.businessName}: ${log.kpis}` : log.kpis) : ""))
+      .filter(Boolean)
+      .join(" · ");
 
     return {
       financial: {
@@ -270,23 +286,17 @@ function AppShell({
         savingsRate: Math.max(0, savingsRate),
         remainingBudget,
       },
-      life: {
-        avgStudy: parseFloat(studyHours.toFixed(1)),
-        productivity: Math.round(productivity),
-        disciplineSummary: lifeLogs[0]?.dailyHabits?.join(", ") || "Not logged yet",
-        consistencyScore: Math.round(consistency),
-        overallLifeScore: Math.round(overallLifeScore),
-      },
       business: {
-        revenue: getBizField(activeBiz, "revenue"),
-        profit: getBizField(activeBiz, "profit"),
-        burnRate: getBizField(activeBiz, "burnRate"),
-        runway: activeBiz ? activeBiz.runway : 0,
-        customers: activeBiz ? activeBiz.customers : 0,
-        kpis: activeBiz ? activeBiz.kpis : "",
+        revenue: bizRevenue,
+        profit: bizProfit,
+        burnRate: bizBurn,
+        runway: bizRunway,
+        customers: bizCustomers,
+        kpis: bizKpis,
       },
     };
   })();
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navigate = (tab: string) => {
@@ -297,37 +307,22 @@ function AppShell({
 
   const currentNavItem = NAV_ITEMS.find((i) => i.id === activeTab) || NAV_ITEMS[0];
 
-  return (
-    <div className="min-h-screen w-full text-ink flex flex-col lg:flex-row relative">
-      {/* Desktop Floating Black Navigation Dock Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-[252px] shrink-0 p-4 pr-0 sticky top-0 h-screen">
-        <div
-          className="flex flex-col h-full bg-nav rounded-[30px] p-4 text-white overflow-y-auto no-scrollbar"
-          style={{ boxShadow: "var(--shadow-dock)" }}
-        >
-          {/* Profile / Brand header inside dock */}
-          <div className="flex items-center gap-3 px-2 pt-2 pb-5 mb-2 border-b border-white/10">
-            <div className="w-10 h-10 rounded-full bg-white text-[#111312] flex items-center justify-center font-semibold text-sm shrink-0">
-              N
+  const renderGroupedNav = () => (
+    <div className="flex-1 space-y-5 py-2">
+      {NAV_GROUPS.map((group) => {
+        const items = NAV_ITEMS.filter((i) => i.group === group.id);
+        return (
+          <div key={group.id} className="space-y-1">
+            <div className="px-3.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/45">
+              {group.label}
             </div>
-            <div className="min-w-0">
-              <div className="text-[14px] font-semibold tracking-tight text-white truncate">
-                Nihab's Portal
-              </div>
-              <div className="text-[11px] text-white/50 truncate">
-                Personal Life OS
-              </div>
-            </div>
-          </div>
-
-          {/* All 10 Navigation Items */}
-          <nav className="flex-1 space-y-1 py-2" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item) => {
+            {items.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => navigate(item.id)}
                   className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[18px] text-[13px] font-medium transition-all duration-150 cursor-pointer whitespace-nowrap ${
                     active
@@ -340,89 +335,132 @@ function AppShell({
                 </button>
               );
             })}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const renderDockFooter = () => (
+    <div className="pt-4 mt-2 border-t border-white/10 space-y-2">
+      <div
+        className="grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-white/8"
+        role="group"
+        aria-label="Currency switcher"
+      >
+        {SUPPORTED_CURRENCIES.map((cur) => (
+          <button
+            key={cur.code}
+            type="button"
+            onClick={() => setSystemCurrencies(cur.code, cur.code)}
+            className={`py-1.5 rounded-[10px] text-[11px] font-semibold transition-all cursor-pointer ${
+              primaryCurrency === cur.code
+                ? "bg-white text-[#111312]"
+                : "text-white/60 hover:text-white"
+            }`}
+          >
+            {cur.code}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-[16px] bg-white/8">
+        <button
+          type="button"
+          onClick={() => setTheme("light")}
+          className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
+            theme === "light"
+              ? "bg-white text-[#111312] font-semibold"
+              : "text-white/60 hover:text-white"
+          }`}
+        >
+          <Sun size={13} />
+          <span>Mint</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTheme("midnight")}
+          className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
+            theme === "midnight"
+              ? "bg-white text-[#111312] font-semibold"
+              : "text-white/60 hover:text-white"
+          }`}
+        >
+          <Moon size={13} />
+          <span>Night</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen w-full text-ink flex flex-col lg:flex-row relative">
+      {/* Desktop Floating Black Navigation Dock Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-[236px] xl:w-[260px] shrink-0 p-3.5 xl:p-5 pr-0 sticky top-0 h-screen">
+        <div
+          className="flex flex-col h-full bg-nav rounded-[28px] xl:rounded-[30px] p-3.5 xl:p-4 text-white overflow-y-auto no-scrollbar"
+          style={{ boxShadow: "var(--shadow-dock)" }}
+        >
+          {/* Brand header inside dock */}
+          <button
+            type="button"
+            onClick={() => navigate("dashboard")}
+            className="flex items-center gap-3 px-2 pt-2 pb-5 mb-2 border-b border-white/10 text-left cursor-pointer"
+          >
+            <BrandMark size={38} />
+            <div className="min-w-0">
+              <div className="font-display text-[15px] font-bold tracking-[-0.02em] text-white truncate">
+                Nihab's Portal
+              </div>
+              <div className="text-[11.5px] font-medium text-white/60 truncate">
+                Wealth & Business
+              </div>
+            </div>
+          </button>
+
+          <nav aria-label="Primary navigation" className="flex-1 flex flex-col">
+            {renderGroupedNav()}
           </nav>
 
-          {/* Currency & Theme Switchers inside Dock Footer */}
-          <div className="pt-4 mt-2 border-t border-white/10 space-y-2">
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-white/8" role="group" aria-label="Currency switcher">
-              {SUPPORTED_CURRENCIES.map((cur) => (
-                <button
-                  key={cur.code}
-                  type="button"
-                  onClick={() => setSystemCurrencies(cur.code, cur.code)}
-                  className={`py-1.5 rounded-[10px] text-[11px] font-semibold transition-all cursor-pointer ${
-                    primaryCurrency === cur.code
-                      ? "bg-white text-[#111312]"
-                      : "text-white/60 hover:text-white"
-                  }`}
-                >
-                  {cur.code}
-                </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-[16px] bg-white/8">
-              <button
-                onClick={() => setTheme("light")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
-                  theme === "light"
-                    ? "bg-white text-[#111312] font-semibold"
-                    : "text-white/60 hover:text-white"
-                }`}
-              >
-                <Sun size={13} />
-                <span>Mint</span>
-              </button>
-              <button
-                onClick={() => setTheme("midnight")}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
-                  theme === "midnight"
-                    ? "bg-white text-[#111312] font-semibold"
-                    : "text-white/60 hover:text-white"
-                }`}
-              >
-                <Moon size={13} />
-                <span>Night</span>
-              </button>
-            </div>
-          </div>
+          {renderDockFooter()}
         </div>
       </aside>
 
       {/* Main Content Workspace */}
-      <main className="flex-1 min-w-0 px-4 pt-4 pb-8 sm:px-6 lg:px-10 lg:py-8 lg:pb-12">
-        <div className="max-w-5xl mx-auto">
-          {/* Compact Mobile Header (hidden on Home where Dashboard has the profile hero) */}
+      <main className="flex-1 min-w-0 px-3.5 pt-3.5 pb-8 sm:px-6 sm:pt-5 md:px-8 lg:px-8 xl:px-12 lg:py-7 xl:py-8">
+        <div className="w-full max-w-[1380px] mx-auto">
+          {/* Shared Brand & Live Local Clock Header (on all pages outside Overview, which renders its hero header) */}
           {activeTab !== "dashboard" && (
-            <div className="flex lg:hidden items-center justify-between mb-5 pt-1 gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+            <header className="flex items-center justify-between mb-5 lg:mb-6 pt-1 gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button
+                  type="button"
                   onClick={() => setMobileMenuOpen(true)}
                   aria-label="Open navigation menu"
-                  className="w-10 h-10 rounded-full bg-nav text-white flex items-center justify-center shrink-0 cursor-pointer shadow-[var(--shadow-soft)]"
+                  className="lg:hidden w-10 h-10 rounded-full bg-nav text-white flex items-center justify-center shrink-0 cursor-pointer shadow-[var(--shadow-soft)]"
                 >
                   <Menu size={18} strokeWidth={2} />
                 </button>
+                <img
+                  src={theme === "midnight" ? "/logo-light.png" : "/logo-dark.png"}
+                  alt="Nihab's Portal"
+                  className="w-9 h-9 sm:w-10 sm:h-10 object-contain bg-transparent shrink-0"
+                />
                 <div className="min-w-0">
-                  <div className="text-[17px] font-semibold tracking-tight text-ink truncate">
-                    {currentNavItem.label}
+                  <div className="font-display text-[16px] font-bold tracking-[-0.02em] text-ink truncate leading-tight">
+                    Nihab Al Mahjabin
                   </div>
-                  <div className="text-[11px] text-ink-secondary truncate">
-                    {new Date().toLocaleDateString(undefined, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </div>
+                  <LiveLocalClock prefix={currentNavItem.label} />
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setTheme(theme === "light" ? "midnight" : "light")}
                 aria-label="Toggle color theme"
-                className="w-10 h-10 rounded-full bg-sage flex items-center justify-center text-ink cursor-pointer transition-colors hover:bg-sage-hover shrink-0"
+                className="lg:hidden w-10 h-10 rounded-full bg-sage flex items-center justify-center text-ink cursor-pointer transition-colors hover:bg-sage-hover shrink-0"
               >
                 {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
               </button>
-            </div>
+            </header>
           )}
 
           {/* Active Page View */}
@@ -437,11 +475,9 @@ function AppShell({
               {activeTab === "dashboard" && (
                 <Dashboard
                   financialStats={aggregated.financial}
-                  lifeStats={aggregated.life}
                   businessStats={aggregated.business}
                   transactions={transactions}
                   netWorthEntries={netWorthEntries}
-                  lifeLogs={lifeLogs}
                   businessLogs={businessLogs}
                   aiDecisions={aiDecisions}
                   onNavigate={navigate}
@@ -463,19 +499,14 @@ function AppShell({
 
               {activeTab === "businessos" && <BusinessOS />}
 
-              {activeTab === "lifeos" && <LifeOS />}
+              {activeTab === "business-lab" && <BusinessIdeasLab />}
 
               {activeTab === "ai" && (
                 <CFOAdvisor
                   financialContext={aggregated.financial}
-                  lifeContext={aggregated.life}
                   businessContext={aggregated.business}
                 />
               )}
-
-              {activeTab === "business-lab" && <BusinessIdeasLab />}
-
-              {activeTab === "study" && <StudyCommandCenter />}
 
               {activeTab === "settings" && (
                 <Settings theme={theme} setTheme={setTheme} />
@@ -485,7 +516,7 @@ function AppShell({
         </div>
       </main>
 
-      {/* Mobile Slide-Out Navigation Drawer (No Bottom Nav Bar) */}
+      {/* Mobile Slide-Out Navigation Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
@@ -507,19 +538,18 @@ function AppShell({
             >
               <div className="flex items-center justify-between gap-3 px-2 pt-2 pb-5 mb-2 border-b border-white/10">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-white text-[#111312] flex items-center justify-center font-semibold text-sm shrink-0">
-                    N
-                  </div>
+                  <BrandMark size={38} />
                   <div className="min-w-0">
-                    <div className="text-[14px] font-semibold tracking-tight text-white truncate">
+                    <div className="font-display text-[15px] font-bold tracking-[-0.02em] text-white truncate">
                       Nihab's Portal
                     </div>
-                    <div className="text-[11px] text-white/50 truncate">
-                      Personal Life OS
+                    <div className="text-[11.5px] font-medium text-white/60 truncate">
+                      Wealth & Business
                     </div>
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close navigation menu"
                   className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
@@ -528,69 +558,8 @@ function AppShell({
                 </button>
               </div>
 
-              <div className="flex-1 space-y-1 py-2">
-                {NAV_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => navigate(item.id)}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[18px] text-[13px] font-medium transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                        active
-                          ? "bg-nav-active-bg text-nav-active-fg font-semibold shadow-sm"
-                          : "text-nav-fg hover:text-white hover:bg-white/8"
-                      }`}
-                    >
-                      <Icon size={18} strokeWidth={active ? 2.2 : 1.75} className="shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="pt-4 mt-2 border-t border-white/10 space-y-2">
-                <div className="grid grid-cols-3 gap-1 p-1 rounded-[14px] bg-white/8" role="group" aria-label="Currency switcher">
-                  {SUPPORTED_CURRENCIES.map((cur) => (
-                    <button
-                      key={cur.code}
-                      type="button"
-                      onClick={() => setSystemCurrencies(cur.code, cur.code)}
-                      className={`py-1.5 rounded-[10px] text-[11px] font-semibold transition-all cursor-pointer ${
-                        primaryCurrency === cur.code
-                          ? "bg-white text-[#111312]"
-                          : "text-white/60 hover:text-white"
-                      }`}
-                    >
-                      {cur.code}
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-[16px] bg-white/8">
-                  <button
-                    onClick={() => setTheme("light")}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
-                      theme === "light"
-                        ? "bg-white text-[#111312] font-semibold"
-                        : "text-white/60 hover:text-white"
-                    }`}
-                  >
-                    <Sun size={13} />
-                    <span>Mint</span>
-                  </button>
-                  <button
-                    onClick={() => setTheme("midnight")}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-[12px] text-[11px] font-medium transition-all cursor-pointer ${
-                      theme === "midnight"
-                        ? "bg-white text-[#111312] font-semibold"
-                        : "text-white/60 hover:text-white"
-                    }`}
-                  >
-                    <Moon size={13} />
-                    <span>Night</span>
-                  </button>
-                </div>
-              </div>
+              {renderGroupedNav()}
+              {renderDockFooter()}
             </motion.aside>
           </>
         )}

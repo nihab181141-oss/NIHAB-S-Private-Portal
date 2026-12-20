@@ -35,12 +35,12 @@ function getAIClient(): GoogleGenAI {
 // 1. AI CFO DAILY BRIEFING ENDPOINT
 app.post("/api/ai/cfo-briefing", async (req, res) => {
   try {
-    const { financialData, lifeData, businessData } = req.body;
+    const { financialData, businessData } = req.body;
     const ai = getAIClient();
 
-    const systemPrompt = `You are "ONLY NIHAB's AI CFO", a world-class premier chief financial officer, personal wealth advisor, and lifestyle optimizer built exclusively for NIHAB.
+    const systemPrompt = `You are "ONLY NIHAB's AI CFO", a world-class chief financial officer, portfolio advisor, and business strategist built exclusively for NIHAB.
 Your tone should be highly professional, clinical, elegant, clean, and extremely focused on actionable wealth compounding.
-Provide a concise, daily financial briefing containing:
+Provide a concise financial briefing containing:
 1. SPENDING DIAGNOSTICS & WARNINGS (highlighting burn rate or budget overrun risk).
 2. OPTIMIZATION STRATEGIES (savings suggestions, cash allocation ideas).
 3. PERFORMANCE SCORE (calculate a numeric financial health score 0-100 based on savings, runway, investments).
@@ -48,7 +48,7 @@ Provide a concise, daily financial briefing containing:
 
 Constraints: DO NOT refer to anyone other than NIHAB. Structure your response in clean markdown. Key headers should be bold. Avoid sales-y hype. Use precise human labels.`;
 
-    const userPrompt = `Here is NIHAB's Current State Matrix:
+    const userPrompt = `Here is NIHAB's Current Portfolio Matrix:
 === FINANCIAL LEDGER ===
 - Cash/Banks/MFS: $${financialData?.cashAndBanks || 0}
 - Investments/Crypto/Equity: $${financialData?.investments || 0}
@@ -58,17 +58,12 @@ Constraints: DO NOT refer to anyone other than NIHAB. Structure your response in
 - Monthly Savings Rate: ${financialData?.savingsRate || 0}%
 - Remaining Budget This Week: $${financialData?.remainingBudget || 0}
 
-=== STARTUP & BUSINESS OS ===
-- Startup Revenue: $${businessData?.revenue || 0}
-- Startup Profit: $${businessData?.profit || 0}
+=== BUSINESS PORTFOLIO ===
+- Business Revenue (MRR): $${businessData?.revenue || 0}
+- Business Profit: $${businessData?.profit || 0}
 - Burn Rate: $${businessData?.burnRate || 0}/mo
 - Runway: ${businessData?.runway || 0} months
-- Total Customers: ${businessData?.customers || 0}
-
-=== LIFESTYLE HABITS ===
-- Average Study Hours: ${lifeData?.avgStudy || 0} hrs/day
-- Productivity Quotient: ${lifeData?.productivity || 0}/100
-- Sleep / Solah / Quran Discipline: ${lifeData?.disciplineSummary || "Average"}
+- Total Clients: ${businessData?.customers || 0}
 
 Analyze this status, produce the CFO report, and calculate the final Financial Health Score.`;
 
@@ -129,29 +124,32 @@ Analyze the decision from an elite risk-adjusted investment return perspective. 
 // 3. DIGITAL TWIN SIMULATOR ("WHAT-IF" PREDICTOR)
 app.post("/api/ai/simulate-twin", async (req, res) => {
   try {
-    const { scenarios, currentLifeScore, currentFinancialStats } = req.body;
+    const { scenarios, currentFinancialStats } = req.body;
     const ai = getAIClient();
 
-    const systemPrompt = `You are "NIHAB's Behavioral Digital Twin Engine". You simulate Nihab's lifecycle, professional, and wealth outcomes over 1, 3, and 5 years.
+    const systemPrompt = `You are "NIHAB's Financial & Business Digital Twin Engine". You simulate Nihab's personal portfolio and business wealth outcomes over 1, 3, and 5 years.
 You must project three scenarios:
 1. CONSERVATIVE SCENARIOS (Status Quo / Flat growth)
 2. REALISTIC SCENARIOS (Gradual steady scaling)
-3. AGGRESSIVE SCENARIOS (Highly compound, business scale-up)
+3. AGGRESSIVE SCENARIOS (Highly compounded business & investment scale-up)
 
 Provide detailed projection estimates for:
 - Simulated Net Worth at Year 1, 3, and 5.
 - Simulated Business Runway & Growth multiplier.
-- Behavior feedback: How does study/fitness habits impact business profits.
+- Strategic feedback on capital allocation and business scaling.
 
 Return a Structured JSON object for graphing.`;
 
     const userPrompt = `SCENARIO SIMULATION SCHEME:
 - Current Financial Net Worth: $${currentFinancialStats?.netWorth || 0}
-- Daily Habit Consistency Score: ${currentLifeScore || 50}%
+- Cash & Banks: $${currentFinancialStats?.cashAndBanks || 0}
+- Investments & Equity: $${currentFinancialStats?.investments || 0}
 - Business Monthly Revenue Base: $${currentFinancialStats?.revenue || 0}
+- Business Monthly Profit: $${currentFinancialStats?.profit || 0}
+- Business Burn Rate: $${currentFinancialStats?.burnRate || 0}/mo
 - Scenario Parameters: ${JSON.stringify(scenarios || {})}
 
-Provide the forecasted numbers and textual behavioral insights in JSON format.`;
+Provide the forecasted numbers and strategic financial insights in JSON format.`;
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash",
@@ -188,38 +186,6 @@ Provide the forecasted numbers and textual behavioral insights in JSON format.`;
   } catch (err: any) {
     console.error("Digital Twin Simulation Error: ", err);
     res.status(500).json({ error: err.message || "Digital twin behavioral forecast failed." });
-  }
-});
-
-// 4. BUSINESS IDEA VOICE CAPTURE PROCESSING
-app.post("/api/ai/process-voice-idea", async (req, res) => {
-  try {
-    const { transcript } = req.body;
-    const ai = getAIClient();
-
-    const systemPrompt = `You are NIHAB's AI Startup Incubator.
-You analyze raw, unstructured voice transcripts about new business ideas and structure them into a highly formatted, actionable business plan summary.
-You must extract and generate:
-- Clean Formatted Summary
-- Core Business Concepts
-- Market Opportunities
-- Immediate Action Items
-
-Respond purely in markdown format using headings.`;
-
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: `RAW TRANSCRIPT:\n"${transcript}"\n\nPlease structure this into a business plan.`,
-      config: {
-        systemInstruction: systemPrompt,
-        temperature: 0.2,
-      }
-    });
-
-    res.json({ analysis: response.text });
-  } catch (err: any) {
-    console.error("Voice Idea Processing Error: ", err);
-    res.status(500).json({ error: err.message || "Failed to process voice idea." });
   }
 });
 
@@ -266,40 +232,79 @@ Please act as my strategic business planner and provide the comprehensive analys
   }
 });
 
-// 6. STUDY VOICE CAPTURE
-app.post("/api/ai/process-study-voice", async (req, res) => {
+// 6. SAFE POSTIMAGE URL RESOLVER (converts postimg.cc page links to direct i.postimg.cc image URLs)
+const ALLOWED_POSTIMAGE_HOSTS = new Set(["postimg.cc", "www.postimg.cc", "i.postimg.cc"]);
+const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|svg|avif)(\?.*)?$/i;
+
+app.post("/api/utils/resolve-image", async (req, res) => {
   try {
-    const { transcript } = req.body;
-    const ai = getAIClient();
+    const rawUrl = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+    if (!rawUrl) {
+      return res.status(400).json({ error: "Please paste a valid image URL." });
+    }
 
-    const systemPrompt = `You are an AI Study Planner. Extract actionable study tasks from the user's voice transcript.
-Return ONLY a valid JSON array of objects. Each object must have:
-- "title": string (the specific task, e.g. "Biology Chapter 4 Complete")
-- "subject": string (e.g., "Biology", "Chemistry", "Physics", "Higher Math", "English", or custom)
-- "goalLevel": string ("daily", "weekly", "monthly", "exam" - infer from timeframes like "24 hours" -> daily)
-- "priority": string ("low", "medium", "high", "critical" - default to high if imminent)
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return res.status(400).json({ error: "Invalid URL format." });
+    }
 
-Do not wrap the JSON in markdown blocks, just return the raw JSON array.`;
+    if (parsed.protocol !== "https:") {
+      return res.status(400).json({ error: "Only HTTPS links are supported." });
+    }
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: `TRANSCRIPT:\n"${transcript}"\n\nGenerate tasks.`,
-      config: {
-        systemInstruction: systemPrompt,
-        temperature: 0.1,
+    // Direct image URL on i.postimg.cc or any direct image file URL
+    if (parsed.hostname === "i.postimg.cc" || IMAGE_EXT_RE.test(parsed.pathname)) {
+      return res.json({ directUrl: parsed.toString() });
+    }
+
+    // Only fetch HTML from exact postimg.cc hosts to prevent SSRF
+    if (!ALLOWED_POSTIMAGE_HOSTS.has(parsed.hostname)) {
+      return res.status(400).json({
+        error: "Paste a PostImage link (postimg.cc or i.postimg.cc) or a direct HTTPS image URL.",
+      });
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    let html = "";
+    try {
+      const response = await fetch(parsed.toString(), {
+        signal: controller.signal,
+        redirect: "manual",
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; PortfolioLogoResolver/1.0)",
+          Accept: "text/html",
+        },
+      });
+      if (!response.ok) {
+        return res.status(400).json({ error: "Could not read that PostImage link." });
       }
-    });
-    
-    let jsonText = response.text?.trim() || "[]";
-    if (jsonText.startsWith('\`\`\`json')) jsonText = jsonText.substring(7);
-    if (jsonText.startsWith('\`\`\`')) jsonText = jsonText.substring(3);
-    if (jsonText.endsWith('\`\`\`')) jsonText = jsonText.substring(0, jsonText.length - 3);
+      html = await response.text();
+    } finally {
+      clearTimeout(timeout);
+    }
 
-    const tasks = JSON.parse(jsonText.trim());
-    res.json({ tasks });
+    const ogMatch =
+      html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+
+    if (!ogMatch || !ogMatch[1]) {
+      return res.status(404).json({
+        error: "Could not find a direct image inside that PostImage link. Try copying the Direct Link (i.postimg.cc).",
+      });
+    }
+
+    const extracted = new URL(ogMatch[1]);
+    if (extracted.protocol !== "https:" || !ALLOWED_POSTIMAGE_HOSTS.has(extracted.hostname)) {
+      return res.status(400).json({ error: "Resolved image host is not supported." });
+    }
+
+    return res.json({ directUrl: extracted.toString() });
   } catch (err: any) {
-    console.error("Study Voice Processing Error: ", err);
-    res.status(500).json({ error: err.message || "Failed to process voice tasks." });
+    console.error("Image URL resolver error:", err);
+    return res.status(500).json({ error: "Unable to resolve image link right now." });
   }
 });
 

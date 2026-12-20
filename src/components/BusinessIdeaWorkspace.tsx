@@ -161,10 +161,10 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
   const projectedProfit = (editData.revenueForecast || 0) - (editData.monthlyExpenses || 0);
 
   return (
-    <div className="space-y-5 max-w-6xl mx-auto pb-8 text-left">
+    <div className="space-y-5 w-full pb-8 text-left">
       {/* Header Bar */}
-      <div className="os-card-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
+      <div className="os-card-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 min-w-0">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBack}
@@ -174,10 +174,10 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
             <ArrowLeft size={18} />
           </button>
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-semibold text-ink truncate">
+            <h1 className="text-[clamp(1.15rem,4vw,1.5rem)] font-semibold text-ink truncate">
               {editData.name || "Untitled Project"}
             </h1>
-            <div className="flex items-center gap-2 mt-0.5">
+            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
               <span className="text-[11px] font-medium text-ink-muted capitalize">
                 {editData.status || "idea"} stage
               </span>
@@ -188,7 +188,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 justify-end">
           <button
             type="button"
             onClick={handleDelete}
@@ -201,7 +201,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="os-btn-primary px-5 py-2.5 text-sm font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            className="os-btn-primary px-4 sm:px-5 py-2.5 text-sm font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-60"
           >
             <Save size={16} />
             <span>{isSaving ? "Saving..." : "Save"}</span>
@@ -211,7 +211,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
         {/* Sidebar Tabs */}
-        <aside className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <aside className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-1 max-w-full min-w-0">
           {[
             { id: "overview", label: "Overview", icon: Box },
             { id: "board", label: "Notes", icon: Edit3 },
@@ -225,7 +225,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? "bg-ink text-card"
                     : "bg-sage-soft text-ink-secondary hover:bg-sage hover:text-ink"
@@ -239,11 +239,11 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
         </aside>
 
         {/* Workspace Content */}
-        <div className="lg:col-span-3 space-y-5">
+        <div className="lg:col-span-3 space-y-5 min-w-0">
           {activeTab === "overview" && (
             <>
-              <div className="os-card-white p-6 space-y-5">
-                <div className="flex items-center justify-between gap-3">
+              <div className="os-card-white p-4 sm:p-6 space-y-5 min-w-0">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
                   <h2 className="text-[17px] font-semibold text-ink flex items-center gap-2">
                     <Target size={18} />
                     Core Identity
@@ -334,25 +334,25 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
 
           {activeTab === "finance" && (
             <div className="space-y-5">
-              <div className="os-card-sage p-6 flex items-center justify-between">
-                <div>
+              <div className="os-card-sage p-4 sm:p-6 flex items-center justify-between gap-3 flex-wrap min-w-0 overflow-hidden">
+                <div className="min-w-0">
                   <p className="text-xs font-medium text-ink-secondary">
                     Projected Monthly Profit
                   </p>
                   <p
-                    className={`text-3xl font-semibold mt-1 tabular-nums ${
+                    className={`text-[clamp(1.5rem,5vw,1.875rem)] font-semibold mt-1 tabular-nums break-words ${
                       projectedProfit >= 0 ? "text-ink" : "text-negative"
                     }`}
                   >
                     ${projectedProfit.toLocaleString()}
                   </p>
                 </div>
-                <div className="w-12 h-12 rounded-2xl bg-card flex items-center justify-center text-ink">
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-card flex items-center justify-center text-ink shrink-0">
                   <TrendingUp size={22} />
                 </div>
               </div>
 
-              <div className="os-card-white p-6 space-y-5">
+              <div className="os-card-white p-4 sm:p-6 space-y-5">
                 <h2 className="text-[17px] font-semibold text-ink flex items-center gap-2">
                   <DollarSign size={18} />
                   Financial Planning
@@ -460,7 +460,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
               </div>
 
               {notesPreviewMode ? (
-                <div className="bg-input p-5 sm:p-6 rounded-2xl min-h-[360px] os-markdown">
+                <div className="bg-input p-4 sm:p-6 rounded-2xl min-h-[280px] sm:min-h-[360px] os-markdown overflow-x-auto break-words">
                   {editData.notes ? (
                     <Markdown>{editData.notes}</Markdown>
                   ) : (
@@ -529,7 +529,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
               </div>
 
               {editData.aiSummary ? (
-                <div className="bg-input p-5 sm:p-6 rounded-2xl os-markdown">
+                <div className="bg-input p-4 sm:p-6 rounded-2xl os-markdown overflow-x-auto break-words">
                   <Markdown>{editData.aiSummary}</Markdown>
                 </div>
               ) : (

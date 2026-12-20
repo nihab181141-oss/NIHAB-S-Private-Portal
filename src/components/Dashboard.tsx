@@ -7,7 +7,6 @@ import React, { useState } from "react";
 import {
   DollarSign,
   TrendingUp,
-  Heart,
   Building2,
   ArrowUpRight,
   Check,
@@ -22,17 +21,18 @@ import {
   Menu,
   ArrowDownLeft,
   CheckCircle2,
+  Briefcase,
 } from "lucide-react";
 import {
   FinancialTransaction,
   AssetLiabilityEntry,
-  LifeLog,
   BusinessLog,
   AIDecisionLog,
 } from "../types";
 import { useCurrency } from "../context/CurrencyContext";
 import { formatMoney, convertAmount, SUPPORTED_CURRENCIES } from "../utils/currency";
 import QuickAddTransactionModal from "./QuickAddTransactionModal";
+import LiveLocalClock from "./LiveLocalClock";
 
 interface DashboardProps {
   financialStats: {
@@ -44,13 +44,6 @@ interface DashboardProps {
     savingsRate: number;
     remainingBudget: number;
   };
-  lifeStats: {
-    avgStudy: number;
-    productivity: number;
-    disciplineSummary: string;
-    consistencyScore: number;
-    overallLifeScore: number;
-  };
   businessStats: {
     revenue: number;
     profit: number;
@@ -61,7 +54,6 @@ interface DashboardProps {
   };
   transactions: FinancialTransaction[];
   netWorthEntries: AssetLiabilityEntry[];
-  lifeLogs: LifeLog[];
   businessLogs: BusinessLog[];
   aiDecisions: AIDecisionLog[];
   onNavigate: (tab: string) => void;
@@ -72,11 +64,9 @@ interface DashboardProps {
 
 export default function Dashboard({
   financialStats,
-  lifeStats,
   businessStats,
   transactions,
   netWorthEntries,
-  lifeLogs,
   businessLogs,
   aiDecisions,
   onNavigate,
@@ -85,7 +75,7 @@ export default function Dashboard({
   onOpenMenu,
 }: DashboardProps) {
   const { primaryCurrency, rates, setSystemCurrencies } = useCurrency();
-  const [activeChartTab, setActiveChartTab] = useState<"cashflow" | "assets" | "discipline">("cashflow");
+  const [activeChartTab, setActiveChartTab] = useState<"cashflow" | "assets" | "business">("cashflow");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [selectedDateOffset, setSelectedDateOffset] = useState(0); // 0 = today
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -104,18 +94,27 @@ export default function Dashboard({
     return t.amount;
   };
 
-  // Daily checklist state (preserved)
+  const getBizDisplayAmount = (b: BusinessLog, field: "revenue" | "profit" | "burnRate") => {
+    const origAmt = b.originalAmounts?.[field];
+    const origCur = b.originalCurrencies?.[field];
+    if (origAmt !== undefined && origCur) {
+      return convertAmount(origAmt, origCur, primaryCurrency, rates);
+    }
+    return b[field] || 0;
+  };
+
+  // Financial & business checklist
   const [todoList, setTodoList] = useState([
-    { id: 1, text: "Check asset allocation balances", checked: true },
-    { id: 2, text: "Log today's study & focus sessions", checked: false },
-    { id: 3, text: "Review active startup runway milestones", checked: false },
+    { id: 1, text: "Review cash & investment allocation", checked: true },
+    { id: 2, text: "Log today's income and business expenses", checked: false },
+    { id: 3, text: "Update active venture revenue & runway", checked: false },
   ]);
 
   const toggleTodo = (id: number) => {
     setTodoList((prev) => prev.map((t) => (t.id === id ? { ...t, checked: !t.checked } : t)));
   };
 
-  // Financial status label
+  // Portfolio status label
   const statusLabel =
     financialStats.netWorth > 100000
       ? "High Growth"
@@ -123,7 +122,7 @@ export default function Dashboard({
       ? "Steady Compounding"
       : "Building Base";
 
-  // 7-day calendar strip (reference screen 2)
+  // 7-day calendar strip
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const offset = i - 3;
     const d = new Date();
@@ -136,7 +135,7 @@ export default function Dashboard({
     };
   });
 
-  // Aggregate last 7 days for vertical capsule bar chart
+  // Aggregate last 7 days for cashflow capsule bar chart
   const getDailyCashData = () => {
     const rawMap: Record<string, { income: number; expense: number; label: string }> = {};
     for (let i = 6; i >= 0; i--) {
@@ -174,7 +173,7 @@ export default function Dashboard({
     cashData.reduce((s, d) => s + d.expense, 0) / Math.max(1, cashData.length)
   );
 
-  // Net worth series (uses real entries only; clean empty state if none)
+  // Net worth series
   const nwSeries = [...netWorthEntries]
     .filter((entry) => entry.date)
     .slice(0, 7)
@@ -188,19 +187,27 @@ export default function Dashboard({
     });
   const maxNw = Math.max(...nwSeries.map((n) => Math.abs(n.val)), 1);
 
-  // Last 30 days habit log grid
-  const disciplineBlocks = Array.from({ length: 30 }, (_, idx) => {
-    const i = 29 - idx;
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const dayStr = d.toISOString().split("T")[0];
-    const matchingLog = lifeLogs.find((l) => l.date === dayStr);
-    return {
-      date: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-      lifeScore: matchingLog ? matchingLog.lifeScore : 0,
-      active: !!matchingLog,
-    };
+  // Business MRR series (aggregated per month across all businesses)
+  const bizMonthlyMap = new Map<string, { revenue: number; profit: number }>();
+  businessLogs.forEach((b) => {
+    if (!b.date) return;
+    const prev = bizMonthlyMap.get(b.date) || { revenue: 0, profit: 0 };
+    bizMonthlyMap.set(b.date, {
+      revenue: prev.revenue + getBizDisplayAmount(b, "revenue"),
+      profit: prev.profit + getBizDisplayAmount(b, "profit"),
+    });
   });
+  const bizSeries = Array.from(bizMonthlyMap.entries())
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, 7)
+    .reverse()
+    .map(([date, totals]) => ({
+      label: date.slice(5) || date,
+      date,
+      revenue: totals.revenue,
+      profit: totals.profit,
+    }));
+  const maxBiz = Math.max(...bizSeries.map((b) => Math.max(b.revenue, Math.abs(b.profit))), 1);
 
   // Asset allocation ratios
   const totalPositiveAssets = Math.max(
@@ -213,14 +220,17 @@ export default function Dashboard({
       : 0;
   const investPercent =
     financialStats.investments > 0
-      ? Math.min(100 - cashPercent, Math.round((financialStats.investments / totalPositiveAssets) * 100))
+      ? Math.min(
+          100 - cashPercent,
+          Math.round((financialStats.investments / totalPositiveAssets) * 100)
+        )
       : 0;
 
-  // Chronological activity feed
+  // Chronological financial & business activity feed
   const combinedActivities = (() => {
     const items: {
       id: string;
-      type: "transaction" | "life" | "business";
+      type: "transaction" | "business";
       date: string;
       title: string;
       subtitle: string;
@@ -228,40 +238,31 @@ export default function Dashboard({
       isPositive?: boolean;
     }[] = [];
 
-    transactions.slice(0, 4).forEach((t) => {
+    transactions.slice(0, 5).forEach((t) => {
       items.push({
         id: `t-${t.id}`,
         type: "transaction",
         date: t.date || "",
         title: t.description || t.notes || t.category || "Transaction",
         subtitle: t.category || "General",
-        valText: `${t.type === "income" ? "+" : "-"}${formatMoney(getTxDisplayAmount(t), primaryCurrency)}`,
+        valText: `${t.type === "income" ? "+" : "-"}${formatMoney(
+          getTxDisplayAmount(t),
+          primaryCurrency
+        )}`,
         isPositive: t.type === "income",
       });
     });
 
-    lifeLogs.slice(0, 3).forEach((l) => {
-      items.push({
-        id: `l-${l.id}`,
-        type: "life",
-        date: l.date || "",
-        title: `Life Log · ${l.productivityScore}% productive`,
-        subtitle: `Study ${l.studyHours}h · Sleep ${l.sleepHours}h`,
-        valText: `${l.lifeScore}/100`,
-      });
-    });
-
-    businessLogs.slice(0, 3).forEach((b) => {
-      const displayProfit =
-        b.originalAmounts?.profit !== undefined && b.originalCurrencies?.profit
-          ? convertAmount(b.originalAmounts.profit, b.originalCurrencies.profit, primaryCurrency, rates)
-          : b.profit;
+    businessLogs.slice(0, 4).forEach((b) => {
+      const displayProfit = getBizDisplayAmount(b, "profit");
       items.push({
         id: `b-${b.id}`,
         type: "business",
         date: b.date || "",
-        title: `Business · ${b.runway} mo runway`,
-        subtitle: b.kpis ? b.kpis.slice(0, 42) + (b.kpis.length > 42 ? "…" : "") : "Monthly update",
+        title: `${b.businessName || "Business"} · ${b.runway} mo runway`,
+        subtitle: b.kpis
+          ? b.kpis.slice(0, 42) + (b.kpis.length > 42 ? "…" : "")
+          : `${b.customers} active clients`,
         valText: formatMoney(displayProfit, primaryCurrency),
         isPositive: displayProfit >= 0,
       });
@@ -285,11 +286,12 @@ export default function Dashboard({
 
   return (
     <div className="space-y-6 lg:space-y-7 text-ink pb-4">
-      {/* 1. Reference-Matched Profile Top Header */}
-      <header className="flex items-center justify-between gap-4 pt-1">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* 1. Brand & Profile Top Header */}
+      <header className="flex items-center justify-between gap-3 sm:gap-4 pt-1">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           {onOpenMenu && (
             <button
+              type="button"
               onClick={onOpenMenu}
               aria-label="Open navigation menu"
               className="lg:hidden w-11 h-11 rounded-full bg-nav text-white flex items-center justify-center shrink-0 cursor-pointer shadow-[var(--shadow-soft)]"
@@ -297,35 +299,36 @@ export default function Dashboard({
               <Menu size={19} strokeWidth={2} />
             </button>
           )}
-          <div className="w-11 h-11 rounded-full bg-card hidden lg:flex items-center justify-center text-ink font-semibold text-[15px] shrink-0 shadow-[var(--shadow-soft)]">
-            N
-          </div>
+          <img
+            src={theme === "midnight" ? "/logo-light.png" : "/logo-dark.png"}
+            alt="Nihab's Portal logo"
+            className="w-10 h-10 sm:w-11 sm:h-11 object-contain bg-transparent shrink-0"
+          />
           <div className="min-w-0">
-            <div className="text-[15px] font-semibold text-ink tracking-tight truncate">
+            <div className="font-display text-[16px] font-bold text-ink tracking-[-0.02em] truncate">
               Nihab Al Mahjabin
             </div>
-            <div className="text-[12px] text-ink-secondary truncate">
-              {statusLabel} ·{" "}
-              {new Date().toLocaleDateString(undefined, {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </div>
+            <LiveLocalClock prefix={statusLabel} />
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           {onToggleTheme && (
             <button
+              type="button"
               onClick={onToggleTheme}
               aria-label="Toggle theme"
               className="lg:hidden w-11 h-11 rounded-full bg-sage flex items-center justify-center text-ink hover:bg-sage-hover transition-colors cursor-pointer"
             >
-              {theme === "light" ? <Moon size={18} strokeWidth={1.9} /> : <Sun size={18} strokeWidth={1.9} />}
+              {theme === "light" ? (
+                <Moon size={18} strokeWidth={1.9} />
+              ) : (
+                <Sun size={18} strokeWidth={1.9} />
+              )}
             </button>
           )}
           <button
+            type="button"
             onClick={() => openQuickAdd("expense")}
             aria-label="Quick add income or expense"
             className="os-btn-circle w-11 h-11 cursor-pointer"
@@ -343,27 +346,32 @@ export default function Dashboard({
         </div>
       )}
 
-      {/* 2. Confident Display Greeting Headline */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <h1 className="text-[32px] sm:text-[38px] lg:text-[42px] font-medium leading-[1.12] tracking-[-0.03em] text-ink max-w-xl [text-wrap:balance]">
-          Personal data that works for you
+      {/* 2. Confident Portfolio Headline */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <h1 className="font-display text-[clamp(1.9rem,5.8vw,2.85rem)] font-bold leading-[1.06] tracking-[-0.035em] text-ink max-w-xl [text-wrap:balance]">
+          Your wealth and ventures, clearly organized
         </h1>
 
-        {/* Compact Quick Date Strip (Reference Screen 2) */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+        {/* Compact Quick Date Strip */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 max-w-full">
           {weekDays.slice(1, 6).map((day) => {
             const active = day.offset === selectedDateOffset;
             return (
               <button
                 key={day.iso}
+                type="button"
                 onClick={() => setSelectedDateOffset(day.offset)}
-                className={`min-w-[54px] py-2.5 px-2.5 rounded-[18px] flex flex-col items-center justify-center transition-all duration-150 cursor-pointer shrink-0 ${
+                className={`min-w-[52px] sm:min-w-[56px] py-2.5 px-2.5 rounded-[18px] flex flex-col items-center justify-center transition-all duration-150 cursor-pointer shrink-0 ${
                   active
                     ? "bg-card text-ink shadow-[var(--shadow-card)]"
                     : "bg-sage text-ink-secondary hover:bg-sage-hover"
                 }`}
               >
-                <span className={`text-[16px] leading-none tabular-nums ${active ? "font-semibold text-ink" : "font-medium text-ink"}`}>
+                <span
+                  className={`text-[15px] sm:text-[16px] leading-none tabular-nums ${
+                    active ? "font-semibold text-ink" : "font-medium text-ink"
+                  }`}
+                >
                   {day.dayNum}
                 </span>
                 <span className="text-[11px] mt-1.5 leading-none text-ink-secondary">
@@ -377,9 +385,9 @@ export default function Dashboard({
 
       {/* 3. Main Two-Column Composition on Desktop, Natural Stack on Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-        {/* LEFT COLUMN (7 cols): Signature Rounded Bar Chart + 2-Col Compact Metric Tiles + Spotlight White Card */}
+        {/* LEFT COLUMN (7 cols): Rounded Bar Chart + 4-Tile Metric Grid + AI CFO Spotlight */}
         <div className="lg:col-span-7 space-y-5">
-          {/* Signature Muted-Sage Activity Bar Chart Card (Exact Reference Steps Card Style) */}
+          {/* Signature Muted-Sage Activity Bar Chart Card */}
           <section className="os-card-sage p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
               <div>
@@ -390,19 +398,20 @@ export default function Dashboard({
                       ? "Cashflow"
                       : activeChartTab === "assets"
                       ? "Net Worth"
-                      : "Habits"}
+                      : "Business MRR"}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 mt-3 p-1 rounded-[14px] bg-black/5 dark:bg-white/8 inline-flex">
                   {[
                     { id: "cashflow", label: "Cashflow" },
                     { id: "assets", label: "Wealth" },
-                    { id: "discipline", label: "Habits" },
+                    { id: "business", label: "Business" },
                   ].map((tab) => (
                     <button
                       key={tab.id}
+                      type="button"
                       onClick={() => {
-                        setActiveChartTab(tab.id as "cashflow" | "assets" | "discipline");
+                        setActiveChartTab(tab.id as "cashflow" | "assets" | "business");
                         setHoveredIdx(null);
                       }}
                       className={`px-3 py-1.5 rounded-[10px] text-[12px] font-medium transition-all cursor-pointer whitespace-nowrap ${
@@ -417,31 +426,37 @@ export default function Dashboard({
                 </div>
               </div>
 
-              <div className="text-right">
-                <div className="text-[28px] sm:text-[32px] font-medium tracking-[-0.03em] leading-none text-ink tabular-nums">
+              <div className="text-left sm:text-right min-w-0">
+                <div className="os-kpi text-[clamp(1.5rem,4.8vw,2.2rem)] text-ink break-words">
                   {activeChartTab === "cashflow"
                     ? formatMoney(avgDailySpend, primaryCurrency)
                     : activeChartTab === "assets"
                     ? formatMoney(financialStats.netWorth, primaryCurrency)
-                    : `${lifeStats.overallLifeScore}`}
-                  <span className="text-[12px] font-normal text-ink-secondary ml-1.5">
+                    : formatMoney(businessStats.revenue, primaryCurrency)}
+                  <span className="text-[12px] font-normal text-ink-secondary ml-1.5 whitespace-nowrap">
                     {activeChartTab === "cashflow"
                       ? "avg spend"
                       : activeChartTab === "assets"
                       ? "net"
-                      : "/100"}
+                      : "MRR"}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* TAB 1: Rounded Vertical Pill Bar Chart (Exact Reference Aesthetic) */}
+            {/* TAB 1: Rounded Vertical Pill Bar Chart */}
             {activeChartTab === "cashflow" && (
               <div>
-                <div className="grid grid-cols-7 gap-2.5 sm:gap-4 items-end pt-2">
+                <div className="grid grid-cols-7 gap-1.5 sm:gap-3.5 md:gap-4 items-end pt-2">
                   {cashData.map((day, idx) => {
-                    const expensePct = maxCash > 0 ? Math.max(day.expense > 0 ? 12 : 0, (day.expense / maxCash) * 100) : 0;
-                    const incomePct = maxCash > 0 ? Math.max(day.income > 0 ? 12 : 0, (day.income / maxCash) * 100) : 0;
+                    const expensePct =
+                      maxCash > 0
+                        ? Math.max(day.expense > 0 ? 12 : 0, (day.expense / maxCash) * 100)
+                        : 0;
+                    const incomePct =
+                      maxCash > 0
+                        ? Math.max(day.income > 0 ? 12 : 0, (day.income / maxCash) * 100)
+                        : 0;
                     const fillPct = Math.max(expensePct, incomePct);
                     const isSelected = day.date === selectedDay.iso;
 
@@ -452,13 +467,15 @@ export default function Dashboard({
                         onMouseEnter={() => setHoveredIdx(idx)}
                         onMouseLeave={() => setHoveredIdx(null)}
                         onClick={() => setHoveredIdx(hoveredIdx === idx ? null : idx)}
-                        className="flex flex-col items-center gap-2.5 cursor-pointer group focus:outline-none"
+                        className="flex flex-col items-center gap-2 cursor-pointer group focus:outline-none min-w-0"
                       >
-                        <div className="relative w-full max-w-[32px] h-[148px] sm:h-[164px] rounded-[12px] bg-track/75 overflow-hidden flex items-end p-0">
+                        <div className="relative w-full max-w-[32px] h-[120px] sm:h-[156px] lg:h-[172px] rounded-[12px] bg-track/75 overflow-hidden flex items-end p-0">
                           <div
                             style={{ height: `${fillPct}%` }}
                             className={`w-full rounded-[12px] transition-all duration-300 ${
-                              isSelected || hoveredIdx === idx ? "bg-ink" : "bg-ink/90 group-hover:bg-ink"
+                              isSelected || hoveredIdx === idx
+                                ? "bg-ink"
+                                : "bg-ink/90 group-hover:bg-ink"
                             }`}
                           />
                         </div>
@@ -475,9 +492,10 @@ export default function Dashboard({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-divider flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-secondary">
-                  {hoveredIdx !== null ? (
+                  {hoveredIdx !== null && cashData[hoveredIdx] ? (
                     <span className="text-ink font-medium tabular-nums">
-                      {cashData[hoveredIdx].label}: In {formatMoney(cashData[hoveredIdx].income, primaryCurrency)} · Out{" "}
+                      {cashData[hoveredIdx].label}: In{" "}
+                      {formatMoney(cashData[hoveredIdx].income, primaryCurrency)} · Out{" "}
                       {formatMoney(cashData[hoveredIdx].expense, primaryCurrency)}
                     </span>
                   ) : (
@@ -490,6 +508,7 @@ export default function Dashboard({
                     </span>
                   )}
                   <button
+                    type="button"
                     onClick={() => onNavigate("ledger")}
                     className="text-ink font-medium hover:underline cursor-pointer"
                   >
@@ -508,6 +527,7 @@ export default function Dashboard({
                       No net worth snapshots recorded yet.
                     </p>
                     <button
+                      type="button"
                       onClick={() => onNavigate("networth")}
                       className="os-btn-primary px-5 py-2.5 text-[13px] font-medium cursor-pointer"
                     >
@@ -526,7 +546,7 @@ export default function Dashboard({
                           className="flex flex-col items-center gap-2.5 cursor-pointer group"
                           title={`${item.label}: ${formatMoney(item.val, primaryCurrency)}`}
                         >
-                          <div className="relative w-full max-w-[32px] h-[148px] sm:h-[164px] rounded-[12px] bg-track/75 overflow-hidden flex items-end">
+                          <div className="relative w-full max-w-[32px] h-[120px] sm:h-[156px] lg:h-[172px] rounded-[12px] bg-track/75 overflow-hidden flex items-end">
                             <div
                               style={{ height: `${pct}%` }}
                               className="w-full rounded-[12px] bg-ink transition-all duration-300"
@@ -543,104 +563,141 @@ export default function Dashboard({
               </div>
             )}
 
-            {/* TAB 3: 30-Day Habit Consistency Grid */}
-            {activeChartTab === "discipline" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-6 sm:grid-cols-10 gap-2">
-                  {disciplineBlocks.map((day, idx) => {
-                    const bg =
-                      day.lifeScore >= 80
-                        ? "bg-ink text-card"
-                        : day.lifeScore >= 50
-                        ? "bg-ink/55 text-card"
-                        : day.lifeScore > 0
-                        ? "bg-track text-ink"
-                        : "bg-card/55 text-ink-muted";
-
-                    return (
-                      <div
-                        key={idx}
-                        title={`${day.date}: ${day.lifeScore}/100`}
-                        className={`aspect-square rounded-[12px] flex flex-col items-center justify-center tabular-nums transition-transform hover:scale-105 ${bg}`}
-                      >
-                        <span className="text-[11px] font-semibold leading-none">
-                          {day.lifeScore || "–"}
+            {/* TAB 3: Business Revenue Capsule Bar Chart */}
+            {activeChartTab === "business" && (
+              <div>
+                {bizSeries.length === 0 ? (
+                  <div className="py-12 text-center space-y-3">
+                    <p className="text-[14px] text-ink-secondary">
+                      No monthly business performance snapshots yet.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate("businessos")}
+                      className="os-btn-primary px-5 py-2.5 text-[13px] font-medium cursor-pointer"
+                    >
+                      Log Business Month
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end pt-2">
+                      {bizSeries.map((item, idx) => {
+                        const pct = Math.max(12, (Math.max(0, item.revenue) / maxBiz) * 100);
+                        return (
+                          <button
+                            key={item.date}
+                            type="button"
+                            onMouseEnter={() => setHoveredIdx(idx)}
+                            onMouseLeave={() => setHoveredIdx(null)}
+                            onClick={() => setHoveredIdx(hoveredIdx === idx ? null : idx)}
+                            className="flex flex-col items-center gap-2 cursor-pointer group min-w-0"
+                            title={`${item.date}: Rev ${formatMoney(item.revenue, primaryCurrency)}`}
+                          >
+                            <div className="relative w-full max-w-[32px] h-[120px] sm:h-[156px] lg:h-[172px] rounded-[12px] bg-track/75 overflow-hidden flex items-end">
+                              <div
+                                style={{ height: `${pct}%` }}
+                                className="w-full rounded-[12px] bg-ink transition-all duration-300"
+                              />
+                            </div>
+                            <span className="text-[11px] text-ink-secondary truncate max-w-full tabular-nums">
+                              {item.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-divider flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-secondary">
+                      {hoveredIdx !== null && bizSeries[hoveredIdx] ? (
+                        <span className="text-ink font-medium tabular-nums">
+                          {bizSeries[hoveredIdx].date}: Rev{" "}
+                          {formatMoney(bizSeries[hoveredIdx].revenue, primaryCurrency)} · Profit{" "}
+                          {formatMoney(bizSeries[hoveredIdx].profit, primaryCurrency)}
                         </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="flex items-center justify-between text-[12px] text-ink-secondary pt-1">
-                  <span>Last 30 days · Consistency {lifeStats.consistencyScore}%</span>
-                  <button
-                    onClick={() => onNavigate("lifeos")}
-                    className="text-ink font-medium hover:underline cursor-pointer"
-                  >
-                    Log today
-                  </button>
-                </div>
+                      ) : (
+                        <span>
+                          Active clients{" "}
+                          <strong className="text-ink font-semibold tabular-nums">
+                            {businessStats.customers}
+                          </strong>{" "}
+                          · Profit {formatMoney(businessStats.profit, primaryCurrency)}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onNavigate("businessos")}
+                        className="text-ink font-medium hover:underline cursor-pointer"
+                      >
+                        Open Business OS
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </section>
 
-          {/* 4-Tile Compact Sage Metric Grid (Exact Reference Water / Calories Aesthetic) */}
-          <div className="grid grid-cols-2 gap-4">
+          {/* 4-Tile Compact Sage Metric Grid */}
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3.5 sm:gap-4">
             <button
+              type="button"
               onClick={() => onNavigate("ledger")}
-              className="os-card-sage p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[132px]"
+              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[120px] sm:min-h-[132px] min-w-0 overflow-hidden"
             >
-              <div className="flex items-center gap-2 text-[14px] font-medium text-ink">
-                <DollarSign size={16} strokeWidth={2.2} />
-                <span>Liquid Cash</span>
+              <div className="flex items-center gap-2 text-[13px] sm:text-[14px] font-medium text-ink">
+                <DollarSign size={16} strokeWidth={2.2} className="shrink-0" />
+                <span className="truncate">Liquid Cash</span>
               </div>
-              <div className="mt-5">
-                <span className="text-[26px] sm:text-[30px] font-medium tracking-[-0.03em] text-ink tabular-nums leading-none">
+              <div className="mt-4 min-w-0">
+                <span className="os-kpi text-[clamp(1.25rem,4vw,1.95rem)] text-ink break-words block">
                   {formatMoney(financialStats.cashAndBanks, primaryCurrency)}
                 </span>
               </div>
             </button>
 
             <button
+              type="button"
               onClick={() => onNavigate("networth")}
-              className="os-card-sage p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[132px]"
+              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[120px] sm:min-h-[132px] min-w-0 overflow-hidden"
             >
-              <div className="flex items-center gap-2 text-[14px] font-medium text-ink">
-                <TrendingUp size={16} strokeWidth={2.2} />
-                <span>Investments</span>
+              <div className="flex items-center gap-2 text-[13px] sm:text-[14px] font-medium text-ink">
+                <TrendingUp size={16} strokeWidth={2.2} className="shrink-0" />
+                <span className="truncate">Investments</span>
               </div>
-              <div className="mt-5">
-                <span className="text-[26px] sm:text-[30px] font-medium tracking-[-0.03em] text-ink tabular-nums leading-none">
+              <div className="mt-4 min-w-0">
+                <span className="os-kpi text-[clamp(1.25rem,4vw,1.95rem)] text-ink break-words block">
                   {formatMoney(financialStats.investments, primaryCurrency)}
                 </span>
               </div>
             </button>
 
             <button
-              onClick={() => onNavigate("lifeos")}
-              className="os-card-sage p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[132px]"
+              type="button"
+              onClick={() => onNavigate("businessos")}
+              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[120px] sm:min-h-[132px] min-w-0 overflow-hidden"
             >
-              <div className="flex items-center gap-2 text-[14px] font-medium text-ink">
-                <Heart size={16} strokeWidth={2.2} />
-                <span>Life Score</span>
+              <div className="flex items-center gap-2 text-[13px] sm:text-[14px] font-medium text-ink">
+                <Briefcase size={16} strokeWidth={2.2} className="shrink-0" />
+                <span className="truncate">Business MRR</span>
               </div>
-              <div className="mt-5 flex items-baseline gap-1.5">
-                <span className="text-[28px] sm:text-[32px] font-medium tracking-[-0.03em] text-ink tabular-nums leading-none">
-                  {lifeStats.overallLifeScore}/100
+              <div className="mt-4 min-w-0">
+                <span className="os-kpi text-[clamp(1.25rem,4vw,1.95rem)] text-ink break-words block">
+                  {formatMoney(businessStats.revenue, primaryCurrency)}
                 </span>
-                <span className="text-[12px] text-ink-secondary">avg</span>
               </div>
             </button>
 
             <button
+              type="button"
               onClick={() => onNavigate("businessos")}
-              className="os-card-sage p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[132px]"
+              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[120px] sm:min-h-[132px] min-w-0 overflow-hidden"
             >
-              <div className="flex items-center gap-2 text-[14px] font-medium text-ink">
-                <Building2 size={16} strokeWidth={2.2} />
-                <span>Runway</span>
+              <div className="flex items-center gap-2 text-[13px] sm:text-[14px] font-medium text-ink">
+                <Building2 size={16} strokeWidth={2.2} className="shrink-0" />
+                <span className="truncate">Runway</span>
               </div>
-              <div className="mt-5 flex items-baseline gap-1.5">
-                <span className="text-[28px] sm:text-[32px] font-medium tracking-[-0.03em] text-ink tabular-nums leading-none">
+              <div className="mt-4 flex items-baseline gap-1.5 flex-wrap">
+                <span className="os-kpi text-[clamp(1.4rem,4.2vw,2.15rem)] text-ink leading-none">
                   {businessStats.runway}
                 </span>
                 <span className="text-[12px] text-ink-secondary">months</span>
@@ -648,22 +705,25 @@ export default function Dashboard({
             </button>
           </div>
 
-          {/* Pure White Spotlight Card — Exact "New Prescription" Card from Reference */}
+          {/* Pure White Spotlight Card — AI CFO Advisor */}
           <button
+            type="button"
             onClick={() => onNavigate("ai")}
-            className="os-card-white w-full p-6 text-left flex items-start justify-between gap-4 hover:shadow-md transition-shadow cursor-pointer group"
+            className="os-card-white w-full p-5 sm:p-6 text-left flex items-start justify-between gap-4 hover:shadow-md transition-shadow cursor-pointer group"
           >
             <div className="space-y-2 min-w-0">
               <div className="flex items-center gap-2.5">
                 <Sparkles size={19} strokeWidth={2} className="text-ink shrink-0" />
-                <h2 className="text-[20px] font-medium tracking-[-0.02em] text-ink">
+                <h2 className="text-[21px] font-bold tracking-[-0.025em] text-ink">
                   {latestBriefing ? "AI CFO Briefing" : "AI CFO Advisor"}
                 </h2>
               </div>
               <p className="text-[14px] leading-relaxed text-ink-secondary max-w-md line-clamp-2">
                 {latestBriefing
-                  ? `${briefingScore ? `Score ${briefingScore}/100 · ` : ""}${latestBriefing.answer.replace(/[#*]/g, "").slice(0, 120)}…`
-                  : "Run a financial health audit, test a spending decision, or project your 5-year net worth."}
+                  ? `${briefingScore ? `Score ${briefingScore}/100 · ` : ""}${latestBriefing.answer
+                      .replace(/[#*]/g, "")
+                      .slice(0, 120)}…`
+                  : "Run a capital health audit, test a business decision, or project your 5-year portfolio growth."}
               </p>
             </div>
             <div className="os-btn-circle w-11 h-11 shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">
@@ -672,17 +732,17 @@ export default function Dashboard({
           </button>
         </div>
 
-        {/* RIGHT COLUMN (5 cols): Net Worth Card + Daily Briefing Checklist + Recent List + OKRs */}
+        {/* RIGHT COLUMN (5 cols): Net Worth Card + Action Checklist + Recent Activity + Objectives */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Pure White Net Worth Summary Card (Matches Reference "Upcoming" Pure White Hero Card) */}
-          <section className="os-card-white p-6 space-y-5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[14px] font-medium text-ink-secondary">
+          {/* Pure White Net Worth Summary Card */}
+          <section className="os-card-white p-5 sm:p-6 space-y-5 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 text-[14px] font-medium text-ink-secondary shrink-0">
                 <Wallet size={16} />
                 <span>Total Net Worth</span>
               </div>
               <div
-                className="inline-flex items-center gap-0.5 p-0.5 rounded-[12px] bg-sage-soft"
+                className="inline-flex items-center gap-0.5 p-0.5 rounded-[12px] bg-sage-soft shrink-0"
                 role="group"
                 aria-label="Display currency"
               >
@@ -703,11 +763,11 @@ export default function Dashboard({
               </div>
             </div>
 
-            <div>
-              <div className="text-[36px] sm:text-[40px] font-semibold tracking-[-0.035em] leading-none text-ink tabular-nums">
+            <div className="min-w-0">
+              <div className="os-kpi text-[clamp(1.9rem,6.4vw,2.75rem)] text-ink break-words">
                 {formatMoney(financialStats.netWorth, primaryCurrency)}
               </div>
-              <p className="text-[13px] text-ink-secondary mt-2">
+              <p className="text-[13px] text-ink-secondary mt-2 break-words">
                 Liabilities: {formatMoney(financialStats.liabilities, primaryCurrency)} · Buffer:{" "}
                 {formatMoney(financialStats.remainingBudget, primaryCurrency)}
               </p>
@@ -738,11 +798,11 @@ export default function Dashboard({
             </div>
 
             {/* 1-tap Quick Add Income / Expense actions */}
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => openQuickAdd("income")}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-[16px] bg-sage-soft hover:bg-sage text-ink text-[13px] font-semibold transition-colors cursor-pointer"
+                className="flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-[16px] bg-sage-soft hover:bg-sage text-ink text-[13px] font-semibold transition-colors cursor-pointer"
               >
                 <ArrowDownLeft size={15} />
                 <span>Add Income</span>
@@ -750,7 +810,7 @@ export default function Dashboard({
               <button
                 type="button"
                 onClick={() => openQuickAdd("expense")}
-                className="os-btn-primary flex items-center justify-center gap-1.5 py-2.5 px-3 text-[13px] font-semibold cursor-pointer"
+                className="os-btn-primary flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 text-[13px] font-semibold cursor-pointer"
               >
                 <ArrowUpRight size={15} />
                 <span>Add Expense</span>
@@ -758,12 +818,12 @@ export default function Dashboard({
             </div>
           </section>
 
-          {/* Daily Briefing & Checklist Card */}
+          {/* Financial & Business Checklist Card */}
           <section className="os-card-sage-soft p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-[15px] font-medium text-ink">
                 <Calendar size={16} />
-                <span>Today's Focus</span>
+                <span>Portfolio Checklist</span>
               </div>
               <span className="text-[12px] text-ink-secondary tabular-nums">
                 {todoList.filter((t) => t.checked).length}/{todoList.length}
@@ -771,8 +831,15 @@ export default function Dashboard({
             </div>
 
             <p className="text-[13px] leading-relaxed text-ink-secondary">
-              Study average is <strong className="text-ink font-semibold tabular-nums">{lifeStats.avgStudy} hrs/day</strong> with{" "}
-              <strong className="text-ink font-semibold tabular-nums">{lifeStats.consistencyScore}%</strong> habit consistency.
+              Savings rate is{" "}
+              <strong className="text-ink font-semibold tabular-nums">
+                {financialStats.savingsRate}%
+              </strong>{" "}
+              with{" "}
+              <strong className="text-ink font-semibold tabular-nums">
+                {businessStats.customers}
+              </strong>{" "}
+              active clients across your business log.
             </p>
 
             <div className="space-y-2.5 pt-1">
@@ -802,11 +869,12 @@ export default function Dashboard({
             </div>
           </section>
 
-          {/* Recent Activity Feed (Exact Reference "Recent" Stacked Rows) */}
+          {/* Recent Activity Feed */}
           <section className="space-y-3">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-[18px] font-medium tracking-[-0.02em] text-ink">Recent</h2>
               <button
+                type="button"
                 onClick={() => onNavigate("ledger")}
                 className="text-[13px] text-ink-secondary hover:text-ink cursor-pointer transition-colors"
               >
@@ -818,7 +886,7 @@ export default function Dashboard({
               <div className="os-card-sage-soft p-6 text-center space-y-2">
                 <p className="text-[14px] font-medium text-ink">No activity yet</p>
                 <p className="text-[13px] text-ink-secondary">
-                  Add a transaction, life log, or business update to see your timeline.
+                  Add a transaction or business snapshot to see your portfolio timeline.
                 </p>
               </div>
             ) : (
@@ -827,13 +895,7 @@ export default function Dashboard({
                   <div
                     key={act.id}
                     onClick={() =>
-                      onNavigate(
-                        act.type === "transaction"
-                          ? "ledger"
-                          : act.type === "life"
-                          ? "lifeos"
-                          : "businessos"
-                      )
+                      onNavigate(act.type === "transaction" ? "ledger" : "businessos")
                     }
                     className="os-row-sage px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer"
                   >
@@ -841,15 +903,17 @@ export default function Dashboard({
                       <div className="w-9 h-9 rounded-full bg-card flex items-center justify-center text-ink shrink-0">
                         {act.type === "transaction" ? (
                           <DollarSign size={15} />
-                        ) : act.type === "life" ? (
-                          <Heart size={15} />
                         ) : (
                           <Building2 size={15} />
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[14px] font-medium text-ink truncate">{act.title}</div>
-                        <div className="text-[12px] text-ink-secondary truncate">{act.subtitle}</div>
+                        <div className="text-[14px] font-medium text-ink truncate">
+                          {act.title}
+                        </div>
+                        <div className="text-[12px] text-ink-secondary truncate">
+                          {act.subtitle}
+                        </div>
                       </div>
                     </div>
 
@@ -877,14 +941,15 @@ export default function Dashboard({
             )}
           </section>
 
-          {/* Active OKRs / Goals Card */}
+          {/* Business Objectives & Savings Rate Card */}
           <section className="os-card-sage-soft p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-[14px] font-medium text-ink">
                 <Target size={16} />
-                <span>Objectives</span>
+                <span>Business Objectives</span>
               </div>
               <button
+                type="button"
                 onClick={() => onNavigate("businessos")}
                 className="text-[12px] text-ink-secondary hover:text-ink cursor-pointer"
               >
@@ -898,12 +963,12 @@ export default function Dashboard({
             </p>
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between text-[12px] text-ink-secondary tabular-nums">
-                <span>Habit Consistency</span>
-                <span className="font-semibold text-ink">{lifeStats.consistencyScore}%</span>
+                <span>Savings Rate</span>
+                <span className="font-semibold text-ink">{financialStats.savingsRate}%</span>
               </div>
               <div className="w-full h-2 rounded-full bg-track/70 overflow-hidden">
                 <div
-                  style={{ width: `${lifeStats.consistencyScore}%` }}
+                  style={{ width: `${Math.min(100, Math.max(0, financialStats.savingsRate))}%` }}
                   className="h-full bg-ink rounded-full transition-all duration-300"
                 />
               </div>

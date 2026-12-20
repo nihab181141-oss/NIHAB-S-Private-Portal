@@ -240,7 +240,7 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
   return (
     <div id="networth-ledger-panel" className="space-y-6 text-ink pb-4">
       <div>
-        <h1 className="text-[30px] sm:text-[36px] font-medium tracking-[-0.03em] leading-tight text-ink">
+        <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
           Net Worth
         </h1>
         <p className="text-[14px] text-ink-secondary mt-1">
@@ -249,13 +249,13 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
       </div>
 
       {/* Hero White Net Worth Card */}
-      <section className="os-card-white p-6 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
+      <section className="os-card-white p-5 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-6 overflow-hidden">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 text-[13px] font-medium text-ink-secondary">
             <Wallet size={15} />
             <span>Total Net Worth</span>
           </div>
-          <div className="text-[40px] sm:text-[48px] font-semibold tracking-[-0.035em] leading-none text-ink tabular-nums mt-3">
+          <div className="os-kpi text-[clamp(2rem,7.2vw,3.25rem)] text-ink mt-3 break-words">
             {formatMoney(displayNetWorth, primaryCurrency)}
           </div>
           <p className="text-[12px] text-ink-muted mt-2 tabular-nums">
@@ -265,16 +265,16 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-6 sm:gap-10 pt-4 md:pt-0 border-t md:border-t-0 border-divider">
-          <div>
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 sm:gap-10 pt-4 md:pt-0 border-t md:border-t-0 border-divider">
+          <div className="min-w-0">
             <span className="text-[12px] text-ink-secondary block">Assets</span>
-            <span className="text-[22px] font-semibold text-ink tabular-nums mt-1 block">
+            <span className="os-kpi text-[clamp(1.2rem,4vw,1.5rem)] text-ink mt-1 block break-words">
               {formatMoney(displayAssets, primaryCurrency)}
             </span>
           </div>
-          <div>
-            <span className="text-[12px] text-ink-secondary block">Liabilities</span>
-            <span className="text-[22px] font-semibold text-negative tabular-nums mt-1 block">
+          <div className="min-w-0">
+            <span className="text-[12px] font-medium text-ink-secondary block">Liabilities</span>
+            <span className="os-kpi text-[clamp(1.2rem,4vw,1.5rem)] text-negative mt-1 block break-words">
               {formatMoney(displayLiabilities, primaryCurrency)}
             </span>
           </div>
@@ -385,7 +385,7 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
               {assetInputs.map((field) => (
                 <div key={field.label} className="space-y-1">
                   <div className="flex items-center justify-between gap-1">

@@ -29,11 +29,6 @@ interface CFOAdvisorProps {
     savingsRate: number;
     remainingBudget: number;
   };
-  lifeContext: {
-    avgStudy: number;
-    productivity: number;
-    disciplineSummary: string;
-  };
   businessContext: {
     revenue: number;
     profit: number;
@@ -132,7 +127,6 @@ function parseInlineFormatting(text: string) {
 
 export default function CFOAdvisor({
   financialContext,
-  lifeContext,
   businessContext,
 }: CFOAdvisorProps) {
   const [activeTab, setActiveTab] = useState<"cfo" | "decision" | "twin">("cfo");
@@ -205,7 +199,6 @@ export default function CFOAdvisor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           financialData: financialContext,
-          lifeData: lifeContext,
           businessData: businessContext,
         }),
       });
@@ -299,15 +292,19 @@ export default function CFOAdvisor({
     setTwinInsights("");
     setTwinProjections([]);
     try {
-      const res = await fetch("/api/ai/digital-twin", {
+      const res = await fetch("/api/ai/simulate-twin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          scalingFactor,
-          context: {
-            financial: financialContext,
-            life: lifeContext,
-            business: businessContext,
+          scenarios: { scalingFactor },
+          currentFinancialStats: {
+            netWorth: financialContext.netWorth,
+            cashAndBanks: financialContext.cashAndBanks,
+            investments: financialContext.investments,
+            revenue: businessContext.revenue,
+            profit: businessContext.profit,
+            burnRate: businessContext.burnRate,
+            runway: businessContext.runway,
           },
         }),
       });
@@ -352,11 +349,11 @@ export default function CFOAdvisor({
       : 1;
 
   return (
-    <div id="cfo-intelligence-pane" className="space-y-6 max-w-6xl mx-auto pb-8 text-left">
+    <div id="cfo-intelligence-pane" className="space-y-5 sm:space-y-6 w-full pb-8 text-left">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] leading-[1.08] text-ink">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
             AI CFO Advisor
           </h1>
           <p className="text-sm text-ink-secondary mt-1">
@@ -365,7 +362,7 @@ export default function CFOAdvisor({
         </div>
 
         {/* Segmented Tab Control */}
-        <div className="inline-flex bg-sage-soft p-1 rounded-2xl self-start overflow-x-auto max-w-full no-scrollbar">
+        <div className="inline-flex bg-sage-soft p-1 rounded-2xl w-full sm:w-auto self-start overflow-x-auto max-w-full no-scrollbar">
           {[
             { id: "cfo" as const, label: "CFO Audit", icon: Sparkles },
             { id: "decision" as const, label: "Decisions", icon: Scale },
@@ -375,7 +372,7 @@ export default function CFOAdvisor({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === tab.id
                   ? "bg-ink text-card"
                   : "text-ink-secondary hover:text-ink"
@@ -390,17 +387,17 @@ export default function CFOAdvisor({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Main AI Workspace */}
-        <div className="lg:col-span-2 space-y-5">
+        <div className="lg:col-span-2 space-y-5 min-w-0">
           {/* TAB 1: CFO AUDIT */}
           {activeTab === "cfo" && (
-            <div className="os-card-white p-6 space-y-6">
+            <div className="os-card-white p-4 sm:p-6 space-y-5 sm:space-y-6 min-w-0 overflow-hidden">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-[17px] font-semibold text-ink">
                     Automated CFO Capital Audit
                   </h2>
                   <p className="text-xs text-ink-secondary mt-0.5">
-                    Analyzes net worth, savings rate, daily discipline, and business MRR.
+                    Analyzes net worth, savings rate, investments, and business MRR.
                   </p>
                 </div>
                 <button
@@ -418,7 +415,7 @@ export default function CFOAdvisor({
                 <div className="os-card-sage-soft py-14 px-6 flex flex-col items-center justify-center text-center space-y-3">
                   <RefreshCw className="animate-spin text-ink" size={22} />
                   <p className="text-sm font-medium text-ink">
-                    Reviewing cash reserves, burn rate, and habit velocity...
+                    Reviewing cash reserves, investments, and business burn rate...
                   </p>
                 </div>
               )}
@@ -428,7 +425,7 @@ export default function CFOAdvisor({
                   <Cpu size={28} className="text-ink-muted mx-auto mb-1" />
                   <h3 className="text-sm font-semibold text-ink">No audit generated yet</h3>
                   <p className="text-xs text-ink-secondary max-w-sm mx-auto">
-                    Trigger an audit above to receive a tailored review of your financial and lifestyle allocation.
+                    Trigger an audit above to receive a tailored review of your financial portfolio and business allocation.
                   </p>
                 </div>
               )}
@@ -436,17 +433,17 @@ export default function CFOAdvisor({
               {cfoBriefing && !generatingCfo && (
                 <div className="space-y-5">
                   {financialHealthScore !== null && (
-                    <div className="os-card-sage p-5 flex items-center justify-between gap-4">
+                    <div className="os-card-sage p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 sm:gap-4 min-w-0 overflow-hidden">
                       <div>
                         <span className="text-xs font-medium text-ink-secondary block">
                           Master Health Index
                         </span>
-                        <span className="text-3xl font-semibold text-ink tabular-nums mt-0.5 block">
+                        <span className="os-kpi text-[clamp(1.75rem,5.2vw,2.15rem)] text-ink mt-0.5 block">
                           {financialHealthScore}
                           <span className="text-sm text-ink-muted font-normal"> / 100</span>
                         </span>
                       </div>
-                      <div className="w-24 h-2.5 bg-track rounded-full overflow-hidden">
+                      <div className="w-full min-[380px]:w-28 h-2.5 bg-track rounded-full overflow-hidden">
                         <div
                           className="h-full bg-ink rounded-full transition-all duration-500"
                           style={{ width: `${Math.min(100, Math.max(0, financialHealthScore))}%` }}
@@ -455,7 +452,7 @@ export default function CFOAdvisor({
                     </div>
                   )}
 
-                  <div className="bg-input p-5 rounded-2xl max-h-[500px] overflow-y-auto custom-scrollbar">
+                  <div className="bg-input p-4 sm:p-5 rounded-2xl max-h-[500px] overflow-y-auto overflow-x-auto break-words custom-scrollbar">
                     <SimpleMarkdown text={cfoBriefing} />
                   </div>
                 </div>
@@ -582,11 +579,11 @@ export default function CFOAdvisor({
                       <option value="mrr_flat_expenses_halved">
                         Revenues remain flat while operating expenses are halved
                       </option>
-                      <option value="study_gym_streak">
-                        Study streaks and workouts stay at 95% consistency
-                      </option>
                       <option value="aggressive_crypto_scaleup">
                         Investment allocation achieves 3x capital amplification
+                      </option>
+                      <option value="reinvest_profits">
+                        All monthly business profits are reinvested into growth
                       </option>
                     </select>
                   </div>
@@ -623,7 +620,7 @@ export default function CFOAdvisor({
                       </h3>
 
                       {/* Signature rounded capsule bar tracks */}
-                      <div className="os-card-sage p-5 flex items-end justify-around gap-4 h-52">
+                      <div className="os-card-sage p-3.5 sm:p-5 flex items-end justify-around gap-2 sm:gap-4 h-44 sm:h-52">
                         {twinProjections.map((proj, idx) => {
                           const consHeight = Math.max(
                             6,
@@ -641,11 +638,11 @@ export default function CFOAdvisor({
                           return (
                             <div
                               key={idx}
-                              className="flex-1 flex flex-col items-center gap-2 h-full"
+                              className="flex-1 min-w-0 flex flex-col items-center gap-2 h-full"
                             >
-                              <div className="w-full flex items-end justify-center gap-2 flex-1">
+                              <div className="w-full flex items-end justify-center gap-1.5 sm:gap-2 flex-1">
                                 <div
-                                  className="w-3.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
+                                  className="w-2.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
                                   title={`Year ${proj.year} Conservative: $${(
                                     proj.conservative || 0
                                   ).toLocaleString()}`}
@@ -656,7 +653,7 @@ export default function CFOAdvisor({
                                   />
                                 </div>
                                 <div
-                                  className="w-3.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
+                                  className="w-2.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
                                   title={`Year ${proj.year} Realistic: $${(
                                     proj.realistic || 0
                                   ).toLocaleString()}`}
@@ -667,7 +664,7 @@ export default function CFOAdvisor({
                                   />
                                 </div>
                                 <div
-                                  className="w-3.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
+                                  className="w-2.5 sm:w-4 h-full bg-track rounded-full overflow-hidden flex items-end"
                                   title={`Year ${proj.year} Aggressive: $${(
                                     proj.aggressive || 0
                                   ).toLocaleString()}`}
@@ -678,7 +675,7 @@ export default function CFOAdvisor({
                                   />
                                 </div>
                               </div>
-                              <span className="text-xs font-medium text-ink-secondary tabular-nums">
+                              <span className="text-[11px] sm:text-xs font-medium text-ink-secondary tabular-nums whitespace-nowrap">
                                 Year {proj.year}
                               </span>
                             </div>
@@ -706,7 +703,7 @@ export default function CFOAdvisor({
                   {twinInsights && (
                     <div className="space-y-3">
                       <h3 className="text-[15px] font-semibold text-ink">
-                        Behavioral Forecast Review
+                        Portfolio Forecast Review
                       </h3>
                       <div className="bg-input p-5 rounded-2xl max-h-[320px] overflow-y-auto custom-scrollbar">
                         <SimpleMarkdown text={twinInsights} />

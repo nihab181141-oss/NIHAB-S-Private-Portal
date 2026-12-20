@@ -140,7 +140,7 @@ export default function Transactions() {
       {/* Page Title */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
-          <h1 className="text-[30px] sm:text-[36px] font-medium tracking-[-0.03em] leading-tight text-ink">
+          <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
             Finance Ledger
           </h1>
           <p className="text-[14px] text-ink-secondary mt-1">
@@ -150,34 +150,34 @@ export default function Transactions() {
       </div>
 
       {/* 3-Card Summary Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[126px]">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[118px] sm:min-h-[126px] min-w-0 overflow-hidden">
           <div className="flex items-center justify-between text-[13px] font-medium text-ink-secondary">
             <span>Total Income</span>
-            <TrendingUp size={16} className="text-positive" />
+            <TrendingUp size={16} className="text-positive shrink-0" />
           </div>
-          <div className="text-[28px] font-medium tracking-[-0.03em] text-ink tabular-nums mt-4">
+          <div className="os-kpi text-[clamp(1.4rem,3.8vw,1.9rem)] text-ink mt-3 break-words">
             {formatMoney(totalIncome, primaryCurrency)}
           </div>
         </div>
 
-        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[126px]">
+        <div className="os-card-sage p-5 flex flex-col justify-between min-h-[118px] sm:min-h-[126px] min-w-0 overflow-hidden">
           <div className="flex items-center justify-between text-[13px] font-medium text-ink-secondary">
             <span>Total Expenses</span>
-            <TrendingDown size={16} className="text-negative" />
+            <TrendingDown size={16} className="text-negative shrink-0" />
           </div>
-          <div className="text-[28px] font-medium tracking-[-0.03em] text-ink tabular-nums mt-4">
+          <div className="os-kpi text-[clamp(1.4rem,3.8vw,1.9rem)] text-ink mt-3 break-words">
             {formatMoney(totalExpense, primaryCurrency)}
           </div>
         </div>
 
-        <div className="os-card-white p-5 flex flex-col justify-between min-h-[126px]">
+        <div className="os-card-white p-5 flex flex-col justify-between min-h-[118px] sm:min-h-[126px] min-w-0 overflow-hidden">
           <div className="flex items-center justify-between text-[13px] font-medium text-ink-secondary">
             <span>Savings Rate</span>
             <span className="text-[12px] tabular-nums">{primaryCurrency}</span>
           </div>
           <div className="space-y-2.5 mt-3">
-            <div className="text-[28px] font-medium tracking-[-0.03em] text-ink tabular-nums leading-none">
+            <div className="os-kpi text-[clamp(1.4rem,3.8vw,1.9rem)] text-ink leading-none">
               {netSavingsRate}%
             </div>
             <div className="w-full h-2 rounded-full bg-sage overflow-hidden">
@@ -233,7 +233,7 @@ export default function Transactions() {
             {/* Amount & Currency */}
             <div className="space-y-1.5">
               <label className="text-[12px] font-medium text-ink-secondary block">Amount</label>
-              <div className="flex gap-2">
+              <div className="flex flex-col min-[340px]:flex-row gap-2">
                 <input
                   type="number"
                   step="0.01"
@@ -241,12 +241,12 @@ export default function Transactions() {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0.00"
-                  className="os-input flex-1 px-4 py-3 text-[15px] font-semibold tabular-nums"
+                  className="os-input flex-1 min-w-0 px-4 py-3 text-[15px] font-semibold tabular-nums"
                 />
                 <select
                   value={txCurrency}
                   onChange={(e) => setTxCurrency(e.target.value)}
-                  className="os-input px-3 py-3 text-[13px] font-medium cursor-pointer w-[92px]"
+                  className="os-input px-3 py-3 text-[13px] font-medium cursor-pointer min-[340px]:w-[92px] shrink-0"
                 >
                   {SUPPORTED_CURRENCIES.map((cur) => (
                     <option key={cur.code} value={cur.code}>
@@ -367,9 +367,9 @@ export default function Transactions() {
               {filteredTransactions.map((tx) => (
                 <div
                   key={tx.id}
-                  className="os-row-sage px-4 py-4 flex items-center justify-between gap-3"
+                  className="os-row-sage px-4 py-3.5 sm:py-4 flex flex-col min-[460px]:flex-row min-[460px]:items-center justify-between gap-2.5 sm:gap-3"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                         tx.type === "income"
@@ -388,8 +388,8 @@ export default function Transactions() {
                         {tx.description || tx.category}
                       </div>
                       <div className="text-[12px] text-ink-secondary truncate flex items-center gap-1.5 mt-0.5">
-                        <Calendar size={11} />
-                        <span className="tabular-nums">{tx.date}</span>
+                        <Calendar size={11} className="shrink-0" />
+                        <span className="tabular-nums shrink-0">{tx.date}</span>
                         {tx.notes && (
                           <>
                             <span>·</span>
@@ -405,8 +405,8 @@ export default function Transactions() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="text-right">
+                  <div className="flex items-center justify-between min-[460px]:justify-end gap-2 shrink-0 pl-[52px] min-[460px]:pl-0">
+                    <div className="text-left min-[460px]:text-right">
                       <div
                         className={`text-[14px] font-semibold tabular-nums ${
                           tx.type === "income" ? "text-positive" : "text-ink"
@@ -426,7 +426,7 @@ export default function Transactions() {
                     <button
                       onClick={() => handleDeleteTransaction(tx.id)}
                       aria-label="Delete transaction"
-                      className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-bg transition-colors cursor-pointer"
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-bg transition-colors cursor-pointer shrink-0"
                     >
                       <Trash2 size={15} />
                     </button>
