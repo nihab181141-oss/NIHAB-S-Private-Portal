@@ -49,6 +49,7 @@
         "cash": { "type": "number" },
         "bankAccounts": { "type": "number" },
         "mobileBanking": { "type": "number" },
+        "mobileBankingApps": { "type": "array", "description": "Up to 20 customizable mobile banking app entries ({ id, name, balance, currency })" },
         "investments": { "type": "number" },
         "crypto": { "type": "number" },
         "realEstate": { "type": "number" },

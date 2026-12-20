@@ -303,12 +303,28 @@ function AppShell({
       return t.type === "income" ? acc + amt : acc - amt;
     }, 0);
 
-    const cashVal =
-      (activeNw
-        ? getNwField(activeNw, "cash") +
-          getNwField(activeNw, "bankAccounts") +
-          getNwField(activeNw, "mobileBanking")
-        : 0) + txRunningAdjustment;
+    const handCash = getNwField(activeNw, "cash");
+    const bankAccountsVal = getNwField(activeNw, "bankAccounts");
+    const mobileBankingApps = activeNw?.mobileBankingApps?.length
+      ? activeNw.mobileBankingApps.map((a) => ({
+          id: a.id,
+          name: a.name,
+          amount: convertAmount(
+            a.balance || 0,
+            a.currency || primaryCurrency,
+            primaryCurrency,
+            rates
+          ),
+          originalBalance: a.balance || 0,
+          currency: a.currency || primaryCurrency,
+        }))
+      : [];
+    const mobileBankingVal =
+      mobileBankingApps.length > 0
+        ? mobileBankingApps.reduce((sum, a) => sum + a.amount, 0)
+        : getNwField(activeNw, "mobileBanking");
+    const baseLiquid = handCash + bankAccountsVal + mobileBankingVal;
+    const cashVal = baseLiquid + txRunningAdjustment;
     const investVal = activeNw
       ? getNwField(activeNw, "investments") +
         getNwField(activeNw, "crypto") +
@@ -318,7 +334,7 @@ function AppShell({
     const receiveVal = getNwField(activeNw, "receivables");
     const liabVal = getNwField(activeNw, "liabilities");
     const baseNetWorth = activeNw
-      ? cashVal - txRunningAdjustment + investVal + receiveVal - liabVal
+      ? baseLiquid + investVal + receiveVal - liabVal
       : 0;
     const nwVal = baseNetWorth + txRunningAdjustment;
 
@@ -366,6 +382,11 @@ function AppShell({
     return {
       financial: {
         cashAndBanks: cashVal,
+        handCash,
+        bankAccounts: bankAccountsVal,
+        mobileBanking: mobileBankingVal,
+        mobileBankingApps,
+        txAdjustment: txRunningAdjustment,
         investments: investVal,
         receivables: receiveVal,
         liabilities: liabVal,

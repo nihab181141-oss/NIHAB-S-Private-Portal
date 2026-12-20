@@ -253,6 +253,19 @@ function sanitizeForFirestore<K extends CollectionName>(
     raw.date = String(raw.date || new Date().toISOString().slice(0, 10)).slice(0, 32);
     raw.netWorth = Number(raw.netWorth) || 0;
     raw.updatedAt = String(raw.updatedAt || new Date().toISOString()).slice(0, 64);
+    if (Array.isArray(raw.mobileBankingApps)) {
+      raw.mobileBankingApps = raw.mobileBankingApps
+        .filter((a: any) => a && typeof a.name === "string" && a.name.trim().length > 0)
+        .slice(0, 20)
+        .map((a: any, idx: number) => ({
+          id: String(a.id || `mfs_${idx}_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || `mfs_${idx}`,
+          name: String(a.name).trim().slice(0, 60),
+          balance: Number.isFinite(Number(a.balance)) ? Number(a.balance) : 0,
+          currency: ["BDT", "USD", "EUR"].includes(String(a.currency || "").toUpperCase())
+            ? String(a.currency).toUpperCase()
+            : "BDT",
+        }));
+    }
   } else if (name === "businesslogs") {
     raw.date = String(raw.date || new Date().toISOString().slice(0, 7)).slice(0, 32);
     raw.revenue = Number(raw.revenue) || 0;
@@ -289,7 +302,7 @@ function sanitizeForFirestore<K extends CollectionName>(
       "category", "tags", "notes", "description", "date", "createdAt", "ownerId",
     ],
     networth: [
-      "id", "date", "cash", "bankAccounts", "mobileBanking", "investments",
+      "id", "date", "cash", "bankAccounts", "mobileBanking", "mobileBankingApps", "investments",
       "crypto", "realEstate", "businessEquity", "receivables", "liabilities",
       "netWorth", "originalCurrencies", "originalAmounts", "updatedAt", "ownerId",
     ],

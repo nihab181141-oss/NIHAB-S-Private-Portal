@@ -54,6 +54,25 @@ service cloud.firestore {
       );
     }
 
+    function isValidMobileAppsList(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list
+        && data[key].size() <= maxItems
+        && (
+          data[key].size() == 0
+          || (
+            data[key][0] is map
+            && data[key][0].keys().hasOnly(['id', 'name', 'balance', 'currency'])
+            && data[key][0].name is string
+            && data[key][0].name.size() <= 60
+            && data[key][0].balance is number
+            && data[key][0].currency is string
+            && data[key][0].currency in ['BDT', 'USD', 'EUR']
+          )
+        )
+      );
+    }
+
     function isValidCurrency(val) {
       return val is string && val in ['BDT', 'USD', 'EUR'];
     }
@@ -104,7 +123,7 @@ service cloud.firestore {
     function isValidNetWorth(data, entryId) {
       return data.keys().hasAll(['id', 'date', 'netWorth', 'updatedAt', 'ownerId'])
       && data.keys().hasOnly([
-        'id', 'date', 'cash', 'bankAccounts', 'mobileBanking', 'investments',
+        'id', 'date', 'cash', 'bankAccounts', 'mobileBanking', 'mobileBankingApps', 'investments',
         'crypto', 'realEstate', 'businessEquity', 'receivables', 'liabilities',
         'netWorth', 'originalCurrencies', 'originalAmounts', 'updatedAt', 'ownerId'
       ])
@@ -114,6 +133,7 @@ service cloud.firestore {
       && isOptNumber(data, 'cash')
       && isOptNumber(data, 'bankAccounts')
       && isOptNumber(data, 'mobileBanking')
+      && isValidMobileAppsList(data, 'mobileBankingApps', 20)
       && isOptNumber(data, 'investments')
       && isOptNumber(data, 'crypto')
       && isOptNumber(data, 'realEstate')
@@ -253,7 +273,7 @@ service cloud.firestore {
         allow update: if isOwner(userId) && isValidId(entryId) && isValidNetWorth(incoming(), entryId)
           && incoming().ownerId == existing().ownerId
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'date', 'cash', 'bankAccounts', 'mobileBanking', 'investments',
+            'date', 'cash', 'bankAccounts', 'mobileBanking', 'mobileBankingApps', 'investments',
             'crypto', 'realEstate', 'businessEquity', 'receivables', 'liabilities',
             'netWorth', 'originalCurrencies', 'originalAmounts', 'updatedAt'
           ]);

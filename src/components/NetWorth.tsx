@@ -9,8 +9,8 @@ import {
   saveCollectionItem,
   deleteCollectionItem,
 } from "../services/localStore";
-import { AssetLiabilityEntry, FinancialTransaction } from "../types";
-import { Plus, Trash2, Calendar, Wallet } from "lucide-react";
+import { AssetLiabilityEntry, FinancialTransaction, MobileBankingAppEntry } from "../types";
+import { Plus, Trash2, Calendar, Wallet, Smartphone } from "lucide-react";
 import { useCurrency } from "../context/CurrencyContext";
 import { convertAmount, formatMoney, SUPPORTED_CURRENCIES } from "../utils/currency";
 
@@ -26,6 +26,9 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
   const [cash, setCash] = useState("");
   const [bankAccounts, setBankAccounts] = useState("");
   const [mobileBanking, setMobileBanking] = useState("");
+  const [mobileBankingApps, setMobileBankingApps] = useState<
+    { id: string; name: string; balance: string; currency: string }[]
+  >([]);
   const [investments, setInvestments] = useState("");
   const [crypto, setCrypto] = useState("");
   const [realEstate, setRealEstate] = useState("");
@@ -73,11 +76,53 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
     (activeEntry ? activeEntry.netWorth + activeEntry.liabilities : 0) + txRunningAdjustment;
   const displayLiabilities = activeEntry ? activeEntry.liabilities : 0;
 
+  const addMobileApp = (defaultName = "") => {
+    setMobileBankingApps((prev) => {
+      if (prev.length >= 20) return prev;
+      // When converting from single Mobile Banking value for the first time, prefill balance once
+      const initialBalance = prev.length === 0 && mobileBanking ? mobileBanking : "";
+      return [
+        ...prev,
+        {
+          id: `mfs_${Date.now()}_${prev.length}`,
+          name: defaultName,
+          balance: initialBalance,
+          currency: mobileBankingCurrency || inputCurrency,
+        },
+      ];
+    });
+  };
+
+  const updateMobileApp = (
+    id: string,
+    patch: Partial<{ name: string; balance: string; currency: string }>
+  ) => {
+    setMobileBankingApps((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, ...patch } : row))
+    );
+  };
+
+  const removeMobileApp = (id: string) => {
+    setMobileBankingApps((prev) => prev.filter((row) => row.id !== id));
+  };
+
+  const getConvertedMobileBankingTotal = () => {
+    if (mobileBankingApps.length > 0) {
+      return mobileBankingApps.reduce(
+        (sum, row) =>
+          sum + convertAmount(parseFloat(row.balance) || 0, row.currency, primaryCurrency, rates),
+        0
+      );
+    }
+    return convertAmount(parseFloat(mobileBanking) || 0, mobileBankingCurrency, primaryCurrency, rates);
+  };
+
   const computeSums = () => {
+    const mobileTotal = getConvertedMobileBankingTotal();
     const assets =
       convertAmount(parseFloat(cash) || 0, cashCurrency, primaryCurrency, rates) +
       convertAmount(parseFloat(bankAccounts) || 0, bankAccountsCurrency, primaryCurrency, rates) +
-      convertAmount(parseFloat(mobileBanking) || 0, mobileBankingCurrency, primaryCurrency, rates) +
+      mobileTotal +
       convertAmount(parseFloat(investments) || 0, investmentsCurrency, primaryCurrency, rates) +
       convertAmount(parseFloat(crypto) || 0, cryptoCurrency, primaryCurrency, rates) +
       convertAmount(parseFloat(realEstate) || 0, realEstateCurrency, primaryCurrency, rates) +
@@ -89,7 +134,7 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
       primaryCurrency,
       rates
     );
-    return { assets, liabilities: liab, net: assets - liab };
+    return { assets, liabilities: liab, net: assets - liab, mobileTotal };
   };
 
   const sums = computeSums();
@@ -98,10 +143,27 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
     e.preventDefault();
     if (!date) return;
 
+    const cleanApps: MobileBankingAppEntry[] = mobileBankingApps
+      .map((row) => ({
+        id: row.id.replace(/[^a-zA-Z0-9_-]/g, "") || `mfs_${Date.now()}`,
+        name: row.name.trim(),
+        balance: parseFloat(row.balance) || 0,
+        currency: row.currency || primaryCurrency,
+      }))
+      .filter((row) => row.name.length > 0);
+
+    const hasApps = cleanApps.length > 0;
+    const convMobileTotal = hasApps
+      ? cleanApps.reduce(
+          (sum, row) => sum + convertAmount(row.balance, row.currency, primaryCurrency, rates),
+          0
+        )
+      : convertAmount(parseFloat(mobileBanking) || 0, mobileBankingCurrency, primaryCurrency, rates);
+
     const orig = {
       cash: parseFloat(cash) || 0,
       bankAccounts: parseFloat(bankAccounts) || 0,
-      mobileBanking: parseFloat(mobileBanking) || 0,
+      mobileBanking: hasApps ? convMobileTotal : parseFloat(mobileBanking) || 0,
       investments: parseFloat(investments) || 0,
       crypto: parseFloat(crypto) || 0,
       realEstate: parseFloat(realEstate) || 0,
@@ -113,7 +175,7 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
     const conv = {
       cash: convertAmount(orig.cash, cashCurrency, primaryCurrency, rates),
       bankAccounts: convertAmount(orig.bankAccounts, bankAccountsCurrency, primaryCurrency, rates),
-      mobileBanking: convertAmount(orig.mobileBanking, mobileBankingCurrency, primaryCurrency, rates),
+      mobileBanking: convMobileTotal,
       investments: convertAmount(orig.investments, investmentsCurrency, primaryCurrency, rates),
       crypto: convertAmount(orig.crypto, cryptoCurrency, primaryCurrency, rates),
       realEstate: convertAmount(orig.realEstate, realEstateCurrency, primaryCurrency, rates),
@@ -136,11 +198,12 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
       id: date,
       date,
       ...conv,
+      ...(hasApps ? { mobileBankingApps: cleanApps } : {}),
       netWorth: totalAssets - conv.liabilities,
       originalCurrencies: {
         cash: cashCurrency,
         bankAccounts: bankAccountsCurrency,
-        mobileBanking: mobileBankingCurrency,
+        mobileBanking: hasApps ? primaryCurrency : mobileBankingCurrency,
         investments: investmentsCurrency,
         crypto: cryptoCurrency,
         realEstate: realEstateCurrency,
@@ -155,6 +218,7 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
     setCash("");
     setBankAccounts("");
     setMobileBanking("");
+    setMobileBankingApps([]);
     setInvestments("");
     setCrypto("");
     setRealEstate("");
@@ -173,6 +237,16 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
     setCash((entry.originalAmounts?.cash ?? entry.cash).toString());
     setBankAccounts((entry.originalAmounts?.bankAccounts ?? entry.bankAccounts).toString());
     setMobileBanking((entry.originalAmounts?.mobileBanking ?? entry.mobileBanking).toString());
+    setMobileBankingApps(
+      Array.isArray(entry.mobileBankingApps)
+        ? entry.mobileBankingApps.map((app) => ({
+            id: app.id,
+            name: app.name,
+            balance: (app.balance ?? 0).toString(),
+            currency: app.currency || primaryCurrency,
+          }))
+        : []
+    );
     setInvestments((entry.originalAmounts?.investments ?? entry.investments).toString());
     setCrypto((entry.originalAmounts?.crypto ?? entry.crypto).toString());
     setRealEstate((entry.originalAmounts?.realEstate ?? entry.realEstate).toString());
@@ -194,32 +268,36 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
   const allocation = (() => {
     if (!activeEntry) {
       return txRunningAdjustment > 0
-        ? [{ name: "Liquid Cash", val: txRunningAdjustment, shade: "bg-ink", pct: 100 }]
+        ? [{ name: "Cash", val: txRunningAdjustment, shade: "bg-ink", pct: 100 }]
         : [];
     }
+    const mobileVal = activeEntry.mobileBankingApps?.length
+      ? activeEntry.mobileBankingApps.reduce(
+          (sum, app) => sum + convertAmount(app.balance || 0, app.currency || primaryCurrency, primaryCurrency, rates),
+          0
+        )
+      : activeEntry.mobileBanking;
     const total =
       activeEntry.cash +
       activeEntry.bankAccounts +
-      activeEntry.mobileBanking +
+      mobileVal +
       activeEntry.investments +
       activeEntry.crypto +
       activeEntry.realEstate +
       activeEntry.businessEquity +
       activeEntry.receivables +
-      txRunningAdjustment;
+      Math.max(0, txRunningAdjustment);
 
     if (total <= 0) return [];
-    const liquid = Math.max(
-      0,
-      activeEntry.cash + activeEntry.bankAccounts + activeEntry.mobileBanking + txRunningAdjustment
-    );
 
     return [
-      { name: "Liquid Cash", val: liquid, shade: "bg-ink" },
-      { name: "Investments", val: activeEntry.investments, shade: "bg-ink/75" },
-      { name: "Crypto", val: activeEntry.crypto, shade: "bg-ink/55" },
+      { name: "Cash", val: activeEntry.cash, shade: "bg-ink" },
+      { name: "Bank Accounts", val: activeEntry.bankAccounts, shade: "bg-ink/85" },
+      { name: "Mobile Banking", val: mobileVal, shade: "bg-ink/70" },
+      { name: "Investments", val: activeEntry.investments, shade: "bg-ink/55" },
+      { name: "Crypto", val: activeEntry.crypto, shade: "bg-ink/40" },
       { name: "Real Estate", val: activeEntry.realEstate, shade: "bg-track" },
-      { name: "Business Equity", val: activeEntry.businessEquity, shade: "bg-ink/35" },
+      { name: "Business Equity", val: activeEntry.businessEquity, shade: "bg-ink/30" },
       { name: "Receivables", val: activeEntry.receivables, shade: "bg-ink/20" },
     ]
       .filter((i) => i.val > 0)
@@ -227,9 +305,8 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
   })();
 
   const assetInputs = [
-    { label: "Cash", val: cash, setVal: setCash, cur: cashCurrency, setCur: setCashCurrency },
+    { label: "Cash (Hand Cash)", val: cash, setVal: setCash, cur: cashCurrency, setCur: setCashCurrency },
     { label: "Bank Accounts", val: bankAccounts, setVal: setBankAccounts, cur: bankAccountsCurrency, setCur: setBankAccountsCurrency },
-    { label: "Mobile Banking", val: mobileBanking, setVal: setMobileBanking, cur: mobileBankingCurrency, setCur: setMobileBankingCurrency },
     { label: "Investments", val: investments, setVal: setInvestments, cur: investmentsCurrency, setCur: setInvestmentsCurrency },
     { label: "Crypto", val: crypto, setVal: setCrypto, cur: cryptoCurrency, setCur: setCryptoCurrency },
     { label: "Real Estate", val: realEstate, setVal: setRealEstate, cur: realEstateCurrency, setCur: setRealEstateCurrency },
@@ -344,6 +421,14 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
                       <div className="text-[12px] text-ink-secondary tabular-nums mt-0.5">
                         {entry.date} · Debt {formatMoney(entry.liabilities, primaryCurrency)}
                       </div>
+                      <div className="text-[11px] text-ink-muted tabular-nums mt-0.5 truncate">
+                        Cash {formatMoney(entry.cash, primaryCurrency)} · Bank{" "}
+                        {formatMoney(entry.bankAccounts, primaryCurrency)} · MFS{" "}
+                        {formatMoney(entry.mobileBanking, primaryCurrency)}
+                        {entry.mobileBankingApps && entry.mobileBankingApps.length > 0
+                          ? ` (${entry.mobileBankingApps.map((a) => a.name).join(", ")})`
+                          : ""}
+                      </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
@@ -414,6 +499,106 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
                   />
                 </div>
               ))}
+            </div>
+
+            {/* Customizable Mobile Banking Apps Section */}
+            <div className="space-y-2.5 pt-2 border-t border-divider">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
+                  <Smartphone size={14} className="text-ink-secondary" />
+                  <span>Mobile Banking</span>
+                  {mobileBankingApps.length > 0 && (
+                    <span className="text-[11px] font-semibold text-ink-secondary tabular-nums">
+                      ({formatMoney(sums.mobileTotal, primaryCurrency)})
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => addMobileApp("")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sage-soft hover:bg-sage text-[11px] font-semibold text-ink cursor-pointer transition-colors"
+                >
+                  <Plus size={12} />
+                  <span>{mobileBankingApps.length > 0 ? "Add App" : "Customize Apps"}</span>
+                </button>
+              </div>
+
+              {mobileBankingApps.length === 0 ? (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-ink-muted">
+                      Total balance (or tap Customize Apps to rename/split)
+                    </span>
+                    <select
+                      value={mobileBankingCurrency}
+                      onChange={(e) => setMobileBankingCurrency(e.target.value)}
+                      className="text-[11px] font-medium text-ink-muted bg-transparent outline-none cursor-pointer"
+                    >
+                      {SUPPORTED_CURRENCIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <input
+                    type="number"
+                    step="any"
+                    value={mobileBanking}
+                    onChange={(e) => setMobileBanking(e.target.value)}
+                    placeholder="0"
+                    className="os-input w-full px-3 py-2.5 text-[14px] font-medium tabular-nums"
+                  />
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {mobileBankingApps.map((row) => (
+                    <div
+                      key={row.id}
+                      className="grid grid-cols-12 gap-2 items-center bg-sage-soft/60 p-2 rounded-xl"
+                    >
+                      <input
+                        type="text"
+                        value={row.name}
+                        onChange={(e) => updateMobileApp(row.id, { name: e.target.value })}
+                        placeholder="App name (e.g. bKash)"
+                        maxLength={60}
+                        className="col-span-5 os-input px-2.5 py-2 text-[12.5px] font-medium"
+                      />
+                      <input
+                        type="number"
+                        step="any"
+                        value={row.balance}
+                        onChange={(e) => updateMobileApp(row.id, { balance: e.target.value })}
+                        placeholder="0"
+                        className="col-span-4 os-input px-2.5 py-2 text-[12.5px] font-medium tabular-nums"
+                      />
+                      <select
+                        value={row.currency}
+                        onChange={(e) => updateMobileApp(row.id, { currency: e.target.value })}
+                        className="col-span-2 text-[11px] font-semibold text-ink bg-transparent outline-none cursor-pointer"
+                      >
+                        {SUPPORTED_CURRENCIES.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.code}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => removeMobileApp(row.id)}
+                        aria-label="Remove app"
+                        className="col-span-1 flex items-center justify-center text-ink-muted hover:text-negative cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                  <p className="text-[11px] text-ink-muted">
+                    Names and balances save with this snapshot and show separately on Overview.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5 pt-2 border-t border-divider">

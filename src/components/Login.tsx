@@ -11,15 +11,10 @@ import {
   ALLOWED_OWNER_EMAIL,
   isAuthorizedUser,
 } from "../firebase";
-import LiveLocalClock from "./LiveLocalClock";
 import {
   ShieldCheck,
-  Cloud,
-  Building2,
-  Coins,
   Sun,
   Moon,
-  Lock,
   AlertCircle,
   Loader2,
   ArrowRight,
@@ -55,24 +50,6 @@ function GoogleMark() {
     </svg>
   );
 }
-
-const FEATURES = [
-  {
-    icon: Cloud,
-    title: "Always-On Cloud Sync",
-    desc: "Every transaction, snapshot, and venture saves permanently.",
-  },
-  {
-    icon: Building2,
-    title: "Multi-Business Command",
-    desc: "Manage Floraxen Labs, The Last Bench & custom brands.",
-  },
-  {
-    icon: Coins,
-    title: "BDT · USD · EUR Engine",
-    desc: "Live currency conversion across your whole portfolio.",
-  },
-];
 
 export default function Login({
   theme,
@@ -131,91 +108,10 @@ export default function Login({
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-[980px] grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch"
+        className="w-full max-w-[460px]"
       >
-        {/* Left Editorial Sanctuary Panel (Obsidian Dock Card) */}
-        <section
-          className="lg:col-span-6 bg-nav text-white rounded-[32px] p-7 sm:p-9 flex flex-col justify-between gap-8 relative overflow-hidden"
-          style={{ boxShadow: "var(--shadow-dock)" }}
-        >
-          {/* Subtle organic ambient mint glow */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-15"
-            style={{ background: "radial-gradient(circle, #b7dfd1 0%, transparent 70%)" }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-28 -left-20 w-72 h-72 rounded-full opacity-10"
-            style={{ background: "radial-gradient(circle, #8fc8b5 0%, transparent 70%)" }}
-          />
-
-          <div className="relative space-y-6">
-            {/* Brand identity */}
-            <div className="flex items-center gap-3.5">
-              <img
-                src="/logo-light.png"
-                alt="Nihab's Portal"
-                className="w-11 h-11 object-contain bg-transparent shrink-0"
-              />
-              <div className="min-w-0">
-                <div className="font-display text-[17px] font-bold tracking-[-0.02em] text-white truncate">
-                  Nihab's Portal
-                </div>
-                <div className="text-[12px] text-white/60 font-medium">
-                  Private Wealth & Business OS
-                </div>
-              </div>
-            </div>
-
-            {/* Hero Headline */}
-            <div className="space-y-3 pt-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[11px] font-semibold tracking-[0.06em] uppercase text-white/85">
-                <Lock size={11} strokeWidth={2.5} />
-                <span>Single-Owner Vault</span>
-              </div>
-              <h1 className="font-display text-[clamp(2rem,4.5vw,2.65rem)] font-bold leading-[1.06] tracking-[-0.035em] text-white [text-wrap:balance]">
-                Every asset, business & decision in one calm space
-              </h1>
-              <p className="text-[14px] leading-relaxed text-white/68 max-w-md">
-                Real-time encrypted storage across every device, locked strictly to your verified owner account.
-              </p>
-            </div>
-
-            {/* Clean feature rows */}
-            <div className="space-y-3 pt-1">
-              {FEATURES.map((feat) => {
-                const Icon = feat.icon;
-                return (
-                  <div
-                    key={feat.title}
-                    className="flex items-start gap-3.5 p-3.5 rounded-[20px] bg-white/[0.06] border border-white/[0.06]"
-                  >
-                    <div className="w-9 h-9 rounded-[12px] bg-white text-[#111312] flex items-center justify-center shrink-0">
-                      <Icon size={17} strokeWidth={2.2} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-display text-[14px] font-semibold text-white">
-                        {feat.title}
-                      </div>
-                      <div className="text-[12.5px] text-white/60 leading-snug mt-0.5">
-                        {feat.desc}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Live local clock footer */}
-          <div className="relative pt-4 border-t border-white/10">
-            <LiveLocalClock className="text-white/60 [&_span.text-ink]:text-white [&_span.text-ink-muted]:text-white/40" />
-          </div>
-        </section>
-
-        {/* Right Pure White Sign-In Card */}
-        <section className="lg:col-span-6 os-card-white p-7 sm:p-10 flex flex-col justify-between gap-8">
+        {/* Centered Pure White Sign-In Card */}
+        <section className="os-card-white p-7 sm:p-10 flex flex-col justify-between gap-8">
           <div className="space-y-7 my-auto">
             <div className="flex items-center justify-between gap-3">
               <img
@@ -236,19 +132,6 @@ export default function Login({
               <p className="text-[14.5px] leading-relaxed text-ink-secondary">
                 Sign in with your authorized Google account to sync all your wealth records, businesses, and AI briefings.
               </p>
-            </div>
-
-            {/* Authorized account callout */}
-            <div className="os-card-sage-soft px-4 py-3.5 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-card text-ink flex items-center justify-center shrink-0">
-                <Lock size={15} strokeWidth={2.2} />
-              </div>
-              <div className="min-w-0">
-                <div className="os-label text-[10px] text-ink-muted">Authorized Owner Only</div>
-                <div className="text-[13.5px] font-semibold text-ink truncate font-mono mt-0.5">
-                  {ALLOWED_OWNER_EMAIL}
-                </div>
-              </div>
             </div>
 
             {/* Error alert when unauthorized or popup fails */}

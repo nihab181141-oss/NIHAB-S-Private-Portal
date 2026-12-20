@@ -20,6 +20,9 @@ import {
   ArrowDownLeft,
   CheckCircle2,
   Briefcase,
+  Banknote,
+  Landmark,
+  Smartphone,
 } from "lucide-react";
 import {
   FinancialTransaction,
@@ -35,6 +38,17 @@ import LiveLocalClock from "./LiveLocalClock";
 interface DashboardProps {
   financialStats: {
     cashAndBanks: number;
+    handCash?: number;
+    bankAccounts?: number;
+    mobileBanking?: number;
+    mobileBankingApps?: {
+      id: string;
+      name: string;
+      amount: number;
+      originalBalance: number;
+      currency: string;
+    }[];
+    txAdjustment?: number;
     investments: number;
     receivables: number;
     liabilities: number;
@@ -624,20 +638,23 @@ export default function Dashboard({
             )}
           </section>
 
-          {/* 4-Tile Compact Sage Metric Grid */}
-          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3.5 sm:gap-4">
+          {/* 6-Tile Separate Account & Portfolio Metric Grid */}
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
             <button
               type="button"
-              onClick={() => onNavigate("ledger")}
+              onClick={() => onNavigate("networth")}
               className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[120px] sm:min-h-[132px] min-w-0 overflow-hidden"
             >
-              <div className="flex items-center gap-2 text-[13px] sm:text-[14px] font-medium text-ink">
-                <DollarSign size={16} strokeWidth={2.2} className="shrink-0" />
-                <span className="truncate">Liquid Cash</span>
+              <div className="flex items-center gap-2 text-[13px] sm:text-[13.5px] font-medium text-ink">
+                <Banknote size={16} strokeWidth={2.2} className="shrink-0" />
+                <span className="truncate">Cash</span>
               </div>
               <div className="mt-4 min-w-0">
-                <span className="os-kpi text-[clamp(1.25rem,4vw,1.95rem)] text-ink break-words block">
-                  {formatMoney(financialStats.cashAndBanks, primaryCurrency)}
+                <span className="os-kpi text-[clamp(1.15rem,3.4vw,1.6rem)] text-ink break-words block">
+                  {formatMoney(financialStats.handCash ?? 0, primaryCurrency)}
+                </span>
+                <span className="text-[11px] text-ink-secondary mt-1 block truncate">
+                  Hand cash
                 </span>
               </div>
             </button>
@@ -647,12 +664,71 @@ export default function Dashboard({
               onClick={() => onNavigate("networth")}
               className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[120px] sm:min-h-[132px] min-w-0 overflow-hidden"
             >
-              <div className="flex items-center gap-2 text-[13px] sm:text-[14px] font-medium text-ink">
+              <div className="flex items-center gap-2 text-[13px] sm:text-[13.5px] font-medium text-ink">
+                <Landmark size={16} strokeWidth={2.2} className="shrink-0" />
+                <span className="truncate">Bank Accounts</span>
+              </div>
+              <div className="mt-4 min-w-0">
+                <span className="os-kpi text-[clamp(1.15rem,3.4vw,1.6rem)] text-ink break-words block">
+                  {formatMoney(financialStats.bankAccounts ?? 0, primaryCurrency)}
+                </span>
+                <span className="text-[11px] text-ink-secondary mt-1 block truncate">
+                  Bank balance
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate("networth")}
+              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[120px] sm:min-h-[132px] min-w-0 overflow-hidden min-[420px]:col-span-2 sm:col-span-1"
+            >
+              <div className="flex items-center gap-2 text-[13px] sm:text-[13.5px] font-medium text-ink">
+                <Smartphone size={16} strokeWidth={2.2} className="shrink-0" />
+                <span className="truncate">Mobile Banking</span>
+              </div>
+              <div className="mt-3 min-w-0">
+                <span className="os-kpi text-[clamp(1.15rem,3.4vw,1.6rem)] text-ink break-words block">
+                  {formatMoney(financialStats.mobileBanking ?? 0, primaryCurrency)}
+                </span>
+                {financialStats.mobileBankingApps && financialStats.mobileBankingApps.length > 0 ? (
+                  <div className="mt-2 pt-2 border-t border-divider/70 space-y-1">
+                    {financialStats.mobileBankingApps.slice(0, 4).map((app) => (
+                      <div
+                        key={app.id}
+                        className="flex items-center justify-between gap-2 text-[11px] tabular-nums"
+                      >
+                        <span className="text-ink-secondary truncate">{app.name}</span>
+                        <span className="text-ink font-semibold shrink-0">
+                          {formatMoney(app.amount, primaryCurrency)}
+                        </span>
+                      </div>
+                    ))}
+                    {financialStats.mobileBankingApps.length > 4 && (
+                      <div className="text-[10.5px] text-ink-muted">
+                        +{financialStats.mobileBankingApps.length - 4} more apps
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-ink-secondary mt-1 block truncate">
+                    Tap to customize apps
+                  </span>
+                )}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate("networth")}
+              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[116px] sm:min-h-[124px] min-w-0 overflow-hidden"
+            >
+              <div className="flex items-center gap-2 text-[13px] sm:text-[13.5px] font-medium text-ink">
                 <TrendingUp size={16} strokeWidth={2.2} className="shrink-0" />
                 <span className="truncate">Investments</span>
               </div>
               <div className="mt-4 min-w-0">
-                <span className="os-kpi text-[clamp(1.25rem,4vw,1.95rem)] text-ink break-words block">
+                <span className="os-kpi text-[clamp(1.15rem,3.4vw,1.6rem)] text-ink break-words block">
                   {formatMoney(financialStats.investments, primaryCurrency)}
                 </span>
               </div>
@@ -661,14 +737,14 @@ export default function Dashboard({
             <button
               type="button"
               onClick={() => onNavigate("businessos")}
-              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[120px] sm:min-h-[132px] min-w-0 overflow-hidden"
+              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[116px] sm:min-h-[124px] min-w-0 overflow-hidden"
             >
-              <div className="flex items-center gap-2 text-[13px] sm:text-[14px] font-medium text-ink">
+              <div className="flex items-center gap-2 text-[13px] sm:text-[13.5px] font-medium text-ink">
                 <Briefcase size={16} strokeWidth={2.2} className="shrink-0" />
                 <span className="truncate">Business MRR</span>
               </div>
               <div className="mt-4 min-w-0">
-                <span className="os-kpi text-[clamp(1.25rem,4vw,1.95rem)] text-ink break-words block">
+                <span className="os-kpi text-[clamp(1.15rem,3.4vw,1.6rem)] text-ink break-words block">
                   {formatMoney(businessStats.revenue, primaryCurrency)}
                 </span>
               </div>
@@ -677,14 +753,14 @@ export default function Dashboard({
             <button
               type="button"
               onClick={() => onNavigate("businessos")}
-              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[120px] sm:min-h-[132px] min-w-0 overflow-hidden"
+              className="os-card-sage p-4 sm:p-5 text-left hover:bg-sage-hover transition-colors cursor-pointer flex flex-col justify-between min-h-[116px] sm:min-h-[124px] min-w-0 overflow-hidden min-[420px]:col-span-2 sm:col-span-1"
             >
-              <div className="flex items-center gap-2 text-[13px] sm:text-[14px] font-medium text-ink">
+              <div className="flex items-center gap-2 text-[13px] sm:text-[13.5px] font-medium text-ink">
                 <Building2 size={16} strokeWidth={2.2} className="shrink-0" />
                 <span className="truncate">Runway</span>
               </div>
               <div className="mt-4 flex items-baseline gap-1.5 flex-wrap">
-                <span className="os-kpi text-[clamp(1.4rem,4.2vw,2.15rem)] text-ink leading-none">
+                <span className="os-kpi text-[clamp(1.35rem,3.8vw,1.9rem)] text-ink leading-none">
                   {businessStats.runway}
                 </span>
                 <span className="text-[12px] text-ink-secondary">months</span>
@@ -779,7 +855,7 @@ export default function Dashboard({
                 )}
               </div>
               <div className="flex items-center justify-between text-[12px] text-ink-secondary tabular-nums">
-                <span>Cash {cashPercent}%</span>
+                <span>Liquid {cashPercent}%</span>
                 <span>Investments {investPercent}%</span>
               </div>
             </div>

@@ -15,12 +15,20 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export interface MobileBankingAppEntry {
+  id: string;
+  name: string;
+  balance: number;
+  currency: string; // "BDT" | "USD" | "EUR"
+}
+
 export interface AssetLiabilityEntry {
   id: string; // YYYY-MM-DD
   date: string; // YYYY-MM-DD
   cash: number;
   bankAccounts: number;
   mobileBanking: number;
+  mobileBankingApps?: MobileBankingAppEntry[];
   investments: number;
   crypto: number;
   realEstate: number;
