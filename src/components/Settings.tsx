@@ -20,8 +20,13 @@ import {
   Moon,
   Download,
   Trash2,
-  HardDrive,
+  Cloud,
+  LogOut,
+  ShieldCheck,
 } from "lucide-react";
+import { signOut } from "firebase/auth";
+import { auth, ALLOWED_OWNER_EMAIL } from "../firebase";
+import { disableCloudSync } from "../services/localStore";
 import { useCurrency } from "../context/CurrencyContext";
 import { SUPPORTED_CURRENCIES } from "../utils/currency";
 
@@ -341,14 +346,26 @@ export default function Settings({ theme, setTheme }: SettingsProps) {
               <div>
                 <h2 className="text-[16px] font-semibold text-ink">Nihab's Portal</h2>
                 <p className="text-xs text-ink-secondary flex items-center gap-1">
-                  <HardDrive size={12} />
-                  Stored locally in this browser
+                  <Cloud size={12} />
+                  Synced live to Cloud Vault
                 </p>
               </div>
             </div>
 
+            <div className="os-card-sage-soft p-3.5 flex items-center gap-2.5 text-xs">
+              <ShieldCheck size={15} className="text-positive shrink-0" />
+              <div className="min-w-0">
+                <span className="font-semibold text-ink block truncate">
+                  {ALLOWED_OWNER_EMAIL}
+                </span>
+                <span className="text-[11px] text-ink-secondary">
+                  Exclusive owner sign-in enabled
+                </span>
+              </div>
+            </div>
+
             <p className="text-xs text-ink-secondary leading-relaxed">
-              Everything is saved directly in your browser's local storage with no account sign-in or external database required. Export a backup anytime to keep your records safe.
+              All transactions, net worth snapshots, businesses, logos, ventures, and AI briefings save permanently to your private cloud database with instant offline browser caching.
             </p>
 
             <div className="space-y-2.5">
@@ -363,11 +380,23 @@ export default function Settings({ theme, setTheme }: SettingsProps) {
 
               <button
                 type="button"
+                onClick={async () => {
+                  disableCloudSync();
+                  await signOut(auth);
+                }}
+                className="w-full py-3 px-4 rounded-2xl bg-card hover:bg-sage-soft text-ink text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <LogOut size={16} />
+                <span>Sign Out</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleResetAll}
                 className="w-full py-3 px-4 rounded-2xl bg-negative-bg text-negative text-sm font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
               >
                 <Trash2 size={16} />
-                <span>Reset All Local Data</span>
+                <span>Reset All Data</span>
               </button>
             </div>
 

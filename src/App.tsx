@@ -4,6 +4,8 @@
  */
 
 import React, { useState, useEffect } from "react";
+import { onAuthStateChanged, signOut, User } from "firebase/auth";
+import { auth, ALLOWED_OWNER_EMAIL, isAuthorizedUser } from "./firebase";
 import {
   FinancialTransaction,
   AssetLiabilityEntry,
@@ -12,9 +14,13 @@ import {
   UserProfile,
 } from "./types";
 import {
+  enableCloudSync,
+  disableCloudSync,
   subscribeCollection,
   subscribeLocalProfile,
 } from "./services/localStore";
+import Login from "./components/Login";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 // Focused Financial, Portfolio & Business Modules
 import Dashboard from "./components/Dashboard";
@@ -45,6 +51,8 @@ import {
   Moon,
   Menu,
   X,
+  LogOut,
+  Loader2,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -77,6 +85,9 @@ export default function App() {
   const [theme, setTheme] = useState<"light" | "midnight">(
     () => (localStorage.getItem("suite_theme") as "light" | "midnight") || "light"
   );
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     localStorage.setItem("suite_theme", theme);
@@ -95,7 +106,41 @@ export default function App() {
     }
   }, [theme]);
 
-  // Real-time local reactive streams
+  // Strict single-owner auth gate: ONLY verified nihabalmahjabin@gmail.com allowed
+  useEffect(() => {
+    const unsubAuth = onAuthStateChanged(auth, async (nextUser) => {
+      if (nextUser) {
+        if (isAuthorizedUser(nextUser)) {
+          setAuthError(null);
+          setUser(nextUser);
+          enableCloudSync(nextUser.uid, nextUser.email || ALLOWED_OWNER_EMAIL);
+        } else {
+          const rejectedEmail = nextUser.email || "this account";
+          disableCloudSync();
+          setUser(null);
+          setAuthError(
+            `Access denied for ${rejectedEmail}. Only ${ALLOWED_OWNER_EMAIL} is authorized to access this portal.`
+          );
+          try {
+            await signOut(auth);
+          } catch {
+            // ignore signout errors
+          }
+        }
+      } else {
+        disableCloudSync();
+        setUser(null);
+      }
+      setAuthReady(true);
+    });
+
+    return () => {
+      unsubAuth();
+      disableCloudSync();
+    };
+  }, []);
+
+  // Real-time local-cached + Firestore-synced reactive streams
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [netWorthEntries, setNetWorthEntries] = useState<AssetLiabilityEntry[]>([]);
   const [businessLogs, setBusinessLogs] = useState<BusinessLog[]>([]);
@@ -103,6 +148,7 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
   useEffect(() => {
+    if (!authReady || !user) return;
     const unsubTx = subscribeCollection("transactions", setTransactions);
     const unsubNw = subscribeCollection("networth", setNetWorthEntries);
     const unsubBiz = subscribeCollection("businesslogs", setBusinessLogs);
@@ -116,22 +162,59 @@ export default function App() {
       unsubAi();
       unsubProfile();
     };
-  }, []);
+  }, [authReady, user?.uid]);
+
+  const handleSignOut = async () => {
+    disableCloudSync();
+    await signOut(auth);
+    setActiveTab("dashboard");
+  };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center gap-4 text-ink p-6">
+        <img
+          src={theme === "midnight" ? "/logo-light.png" : "/logo-dark.png"}
+          alt="Nihab's Portal"
+          className="w-12 h-12 object-contain bg-transparent"
+        />
+        <div className="flex items-center gap-2 text-sm font-medium text-ink-secondary">
+          <Loader2 size={16} className="animate-spin" />
+          <span>Unlocking private vault...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <Login
+        theme={theme}
+        onToggleTheme={() => setTheme(theme === "light" ? "midnight" : "light")}
+        externalError={authError}
+        onClearError={() => setAuthError(null)}
+      />
+    );
+  }
 
   return (
-    <CurrencyProvider>
-      <AppShell
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        transactions={transactions}
-        netWorthEntries={netWorthEntries}
-        businessLogs={businessLogs}
-        aiDecisions={aiDecisions}
-        profile={profile}
-        theme={theme}
-        setTheme={setTheme}
-      />
-    </CurrencyProvider>
+    <ErrorBoundary>
+      <CurrencyProvider>
+        <AppShell
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          transactions={transactions}
+          netWorthEntries={netWorthEntries}
+          businessLogs={businessLogs}
+          aiDecisions={aiDecisions}
+          profile={profile}
+          theme={theme}
+          setTheme={setTheme}
+          userEmail={user.email || ALLOWED_OWNER_EMAIL}
+          onSignOut={handleSignOut}
+        />
+      </CurrencyProvider>
+    </ErrorBoundary>
   );
 }
 
@@ -145,6 +228,8 @@ interface AppShellProps {
   profile: UserProfile | null;
   theme: "light" | "midnight";
   setTheme: (t: "light" | "midnight") => void;
+  userEmail: string;
+  onSignOut: () => void;
 }
 
 function BrandMark({ size = 40 }: { size?: number }) {
@@ -170,6 +255,8 @@ function AppShell({
   profile,
   theme,
   setTheme,
+  userEmail,
+  onSignOut,
 }: AppShellProps) {
   const { primaryCurrency, rates, setSystemCurrencies } = useCurrency();
 
@@ -389,6 +476,15 @@ function AppShell({
           <span>Night</span>
         </button>
       </div>
+      <button
+        type="button"
+        onClick={onSignOut}
+        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-[14px] bg-white/[0.06] hover:bg-white/[0.12] text-white/75 hover:text-white transition-colors cursor-pointer"
+        title={`Signed in as ${userEmail}`}
+      >
+        <span className="text-[11px] font-medium truncate">{userEmail}</span>
+        <LogOut size={14} className="shrink-0" />
+      </button>
     </div>
   );
 

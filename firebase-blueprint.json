@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile & Preferences",
+      "description": "Private preferences, budgets, and currency defaults for the portal owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "monthlyBudget": { "type": "number" },
+        "weeklyBudget": { "type": "number" },
+        "primaryCurrency": { "type": "string", "enum": ["BDT", "USD", "EUR"] },
+        "inputCurrency": { "type": "string", "enum": ["BDT", "USD", "EUR"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["uid", "email", "createdAt", "ownerId"]
+    },
+    "FinancialTransaction": {
+      "title": "Financial Transaction",
+      "description": "Personal or business income/expense record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "amount": { "type": "number" },
+        "originalAmount": { "type": "number" },
+        "originalCurrency": { "type": "string", "maxLength": 8 },
+        "category": { "type": "string", "maxLength": 120 },
+        "tags": { "type": "array", "description": "Up to 20 short tags" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "description": { "type": "string", "maxLength": 500 },
+        "date": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "type", "amount", "category", "date", "createdAt", "ownerId"]
+    },
+    "AssetLiabilityEntry": {
+      "title": "Net Worth Snapshot",
+      "description": "Point-in-time balance sheet tracking assets and liabilities.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 32 },
+        "cash": { "type": "number" },
+        "bankAccounts": { "type": "number" },
+        "mobileBanking": { "type": "number" },
+        "investments": { "type": "number" },
+        "crypto": { "type": "number" },
+        "realEstate": { "type": "number" },
+        "businessEquity": { "type": "number" },
+        "receivables": { "type": "number" },
+        "liabilities": { "type": "number" },
+        "netWorth": { "type": "number" },
+        "originalCurrencies": { "type": "object" },
+        "originalAmounts": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "date", "netWorth", "updatedAt", "ownerId"]
+    },
+    "BusinessLog": {
+      "title": "Monthly Business Log",
+      "description": "Monthly revenue, profit, burn rate, runway, and client metrics per business.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 32 },
+        "businessId": { "type": "string", "maxLength": 128 },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "businessLogoUrl": { "type": "string", "maxLength": 1000 },
+        "revenue": { "type": "number" },
+        "profit": { "type": "number" },
+        "burnRate": { "type": "number" },
+        "runway": { "type": "number" },
+        "customers": { "type": "number" },
+        "kpis": { "type": "string", "maxLength": 2000 },
+        "originalCurrencies": { "type": "object" },
+        "originalAmounts": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "date", "revenue", "profit", "burnRate", "runway", "customers", "updatedAt", "ownerId"]
+    },
+    "StoredBusiness": {
+      "title": "Business Definition",
+      "description": "Custom or default business metadata including name, short text mark, and hosted logo URL.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "shortCode": { "type": "string", "maxLength": 8 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "name", "shortCode", "ownerId"]
+    },
+    "BusinessIdea": {
+      "title": "Venture / Business Idea",
+      "description": "Startup or venture workspace document with planning notes and forecasts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "mission": { "type": "string", "maxLength": 2000 },
+        "vision": { "type": "string", "maxLength": 2000 },
+        "industry": { "type": "string", "maxLength": 200 },
+        "targetMarket": { "type": "string", "maxLength": 500 },
+        "targetCustomer": { "type": "string", "maxLength": 500 },
+        "product": { "type": "string", "maxLength": 1000 },
+        "revenueModel": { "type": "string", "maxLength": 500 },
+        "pricing": { "type": "string", "maxLength": 500 },
+        "customerSegments": { "type": "string", "maxLength": 1000 },
+        "distributionChannels": { "type": "string", "maxLength": 1000 },
+        "competitiveAdvantages": { "type": "string", "maxLength": 1000 },
+        "startupCost": { "type": "number" },
+        "monthlyExpenses": { "type": "number" },
+        "revenueForecast": { "type": "number" },
+        "profitForecast": { "type": "number" },
+        "breakEven": { "type": "string", "maxLength": 200 },
+        "funding": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 10000 },
+        "aiSummary": { "type": "string", "maxLength": 20000 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "status": {
+          "type": "string",
+          "enum": ["idea", "researching", "building", "testing", "launching", "active"]
+        },
+        "ownerId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "name", "status", "createdAt", "updatedAt", "ownerId"]
+    },
+    "AIDecisionLog": {
+      "title": "AI CFO Decision Log",
+      "description": "Saved AI CFO briefing, decision audit, or simulation report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "question": { "type": "string", "maxLength": 4000 },
+        "answer": { "type": "string", "maxLength": 40000 },
+        "type": { "type": "string", "enum": ["query", "cfo_briefing", "what_if", "decision"] },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "question", "answer", "type", "timestamp", "ownerId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner profile and preferences (strictly restricted to verified nihabalmahjabin@gmail.com)."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/FinancialTransaction" },
+      "description": "Owner income and expense ledger entries."
+    },
+    "/users/{userId}/networth/{entryId}": {
+      "schema": { "$ref": "#/entities/AssetLiabilityEntry" },
+      "description": "Owner net worth balance sheet snapshots."
+    },
+    "/users/{userId}/businesslogs/{logId}": {
+      "schema": { "$ref": "#/entities/BusinessLog" },
+      "description": "Owner monthly business metrics per brand."
+    },
+    "/users/{userId}/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/StoredBusiness" },
+      "description": "Owner managed business definitions and hosted PostImage logo URLs."
+    },
+    "/users/{userId}/businessIdeas/{ideaId}": {
+      "schema": { "$ref": "#/entities/BusinessIdea" },
+      "description": "Owner venture portfolio items and strategic plans."
+    },
+    "/users/{userId}/aidecisions/{decisionId}": {
+      "schema": { "$ref": "#/entities/AIDecisionLog" },
+      "description": "Owner saved AI CFO advisor logs and briefings."
+    }
+  }
+}

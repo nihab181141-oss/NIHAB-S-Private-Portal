@@ -1,0 +1,316 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity primitives — locked exclusively to verified nihabalmahjabin@gmail.com
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAllowedOwner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == 'nihabalmahjabin@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isAllowedOwner() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNumber(data, key) {
+      return !(key in data) || (data[key] is number);
+    }
+
+    function isOptMap(data, key, maxKeys) {
+      return !(key in data) || (data[key] is map && data[key].size() <= maxKeys);
+    }
+
+    function isValidStringList(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list
+        && data[key].size() <= maxItems
+        && (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() <= 64))
+      );
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val in ['BDT', 'USD', 'EUR'];
+    }
+
+    // Validation blueprint: UserProfile
+    function isValidProfile(data, userId) {
+      return data.keys().hasOnly([
+        'uid', 'email', 'monthlyBudget', 'weeklyBudget',
+        'primaryCurrency', 'inputCurrency', 'createdAt', 'updatedAt', 'ownerId'
+      ])
+      && data.uid is string && data.uid == userId && data.uid.size() <= 128
+      && data.email is string && data.email.size() <= 200
+      && data.ownerId is string && data.ownerId == request.auth.uid
+      && isOptNumber(data, 'monthlyBudget')
+      && isOptNumber(data, 'weeklyBudget')
+      && (!('primaryCurrency' in data) || isValidCurrency(data.primaryCurrency))
+      && (!('inputCurrency' in data) || isValidCurrency(data.inputCurrency))
+      && isOptString(data, 'createdAt', 64)
+      && isOptString(data, 'updatedAt', 64);
+    }
+
+    // Validation blueprint: FinancialTransaction
+    function isValidTransaction(data, txId) {
+      return data.keys().hasAll(['id', 'type', 'amount', 'category', 'date', 'createdAt', 'ownerId'])
+      && data.keys().hasOnly([
+        'id', 'type', 'amount', 'originalAmount', 'originalCurrency',
+        'category', 'tags', 'notes', 'description', 'date', 'createdAt', 'ownerId'
+      ])
+      && data.id is string && data.id == txId && isValidId(data.id)
+      && data.ownerId is string && data.ownerId == request.auth.uid
+      && data.type is string && data.type in ['income', 'expense']
+      && data.amount is number
+      && isOptNumber(data, 'originalAmount')
+      && isOptString(data, 'originalCurrency', 8)
+      && data.category is string && data.category.size() <= 120
+      && isValidStringList(data, 'tags', 20)
+      && isOptString(data, 'notes', 2000)
+      && isOptString(data, 'description', 500)
+      && data.date is string && data.date.size() <= 32
+      && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    // Validation blueprint: AssetLiabilityEntry (Net Worth)
+    function isValidNetWorth(data, entryId) {
+      return data.keys().hasAll(['id', 'date', 'netWorth', 'updatedAt', 'ownerId'])
+      && data.keys().hasOnly([
+        'id', 'date', 'cash', 'bankAccounts', 'mobileBanking', 'investments',
+        'crypto', 'realEstate', 'businessEquity', 'receivables', 'liabilities',
+        'netWorth', 'originalCurrencies', 'originalAmounts', 'updatedAt', 'ownerId'
+      ])
+      && data.id is string && data.id == entryId && isValidId(data.id)
+      && data.ownerId is string && data.ownerId == request.auth.uid
+      && data.date is string && data.date.size() <= 32
+      && isOptNumber(data, 'cash')
+      && isOptNumber(data, 'bankAccounts')
+      && isOptNumber(data, 'mobileBanking')
+      && isOptNumber(data, 'investments')
+      && isOptNumber(data, 'crypto')
+      && isOptNumber(data, 'realEstate')
+      && isOptNumber(data, 'businessEquity')
+      && isOptNumber(data, 'receivables')
+      && isOptNumber(data, 'liabilities')
+      && data.netWorth is number
+      && isOptMap(data, 'originalCurrencies', 16)
+      && isOptMap(data, 'originalAmounts', 16)
+      && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    // Validation blueprint: BusinessLog
+    function isValidBusinessLog(data, logId) {
+      return data.keys().hasAll(['id', 'date', 'revenue', 'profit', 'burnRate', 'runway', 'customers', 'updatedAt', 'ownerId'])
+      && data.keys().hasOnly([
+        'id', 'date', 'businessId', 'businessName', 'businessLogoUrl',
+        'revenue', 'profit', 'burnRate', 'runway', 'customers', 'kpis',
+        'originalCurrencies', 'originalAmounts', 'updatedAt', 'ownerId'
+      ])
+      && data.id is string && data.id == logId && isValidId(data.id)
+      && data.ownerId is string && data.ownerId == request.auth.uid
+      && data.date is string && data.date.size() <= 32
+      && isOptString(data, 'businessId', 128)
+      && isOptString(data, 'businessName', 120)
+      && isOptString(data, 'businessLogoUrl', 1000)
+      && data.revenue is number
+      && data.profit is number
+      && data.burnRate is number
+      && data.runway is number
+      && data.customers is number
+      && isOptString(data, 'kpis', 2000)
+      && isOptMap(data, 'originalCurrencies', 12)
+      && isOptMap(data, 'originalAmounts', 12)
+      && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    // Validation blueprint: StoredBusiness (Floraxen Labs, The Last Bench, custom brands)
+    function isValidBusiness(data, businessId) {
+      return data.keys().hasAll(['id', 'name', 'shortCode', 'ownerId'])
+      && data.keys().hasOnly(['id', 'name', 'shortCode', 'tagline', 'logoUrl', 'updatedAt', 'ownerId'])
+      && data.id is string && data.id == businessId && isValidId(data.id)
+      && data.ownerId is string && data.ownerId == request.auth.uid
+      && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+      && data.shortCode is string && data.shortCode.size() > 0 && data.shortCode.size() <= 8
+      && isOptString(data, 'tagline', 160)
+      && isOptString(data, 'logoUrl', 1000)
+      && isOptString(data, 'updatedAt', 64);
+    }
+
+    // Validation blueprint: BusinessIdea (Ventures)
+    function isValidBusinessIdea(data, ideaId) {
+      return data.keys().hasAll(['id', 'name', 'status', 'createdAt', 'updatedAt', 'ownerId'])
+      && data.keys().hasOnly([
+        'id', 'name', 'description', 'mission', 'vision', 'industry',
+        'targetMarket', 'targetCustomer', 'product', 'revenueModel', 'pricing',
+        'customerSegments', 'distributionChannels', 'competitiveAdvantages',
+        'startupCost', 'monthlyExpenses', 'revenueForecast', 'profitForecast',
+        'breakEven', 'funding', 'notes', 'aiSummary', 'createdAt', 'updatedAt',
+        'status', 'ownerId'
+      ])
+      && data.id is string && data.id == ideaId && isValidId(data.id)
+      && data.ownerId is string && data.ownerId == request.auth.uid
+      && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+      && isOptString(data, 'description', 4000)
+      && isOptString(data, 'mission', 2000)
+      && isOptString(data, 'vision', 2000)
+      && isOptString(data, 'industry', 200)
+      && isOptString(data, 'targetMarket', 500)
+      && isOptString(data, 'targetCustomer', 500)
+      && isOptString(data, 'product', 1000)
+      && isOptString(data, 'revenueModel', 500)
+      && isOptString(data, 'pricing', 500)
+      && isOptString(data, 'customerSegments', 1000)
+      && isOptString(data, 'distributionChannels', 1000)
+      && isOptString(data, 'competitiveAdvantages', 1000)
+      && isOptNumber(data, 'startupCost')
+      && isOptNumber(data, 'monthlyExpenses')
+      && isOptNumber(data, 'revenueForecast')
+      && isOptNumber(data, 'profitForecast')
+      && isOptString(data, 'breakEven', 200)
+      && isOptNumber(data, 'funding')
+      && isOptString(data, 'notes', 10000)
+      && isOptString(data, 'aiSummary', 20000)
+      && data.createdAt is string && data.createdAt.size() <= 64
+      && data.updatedAt is string && data.updatedAt.size() <= 64
+      && data.status is string && data.status in ['idea', 'researching', 'building', 'testing', 'launching', 'active'];
+    }
+
+    // Validation blueprint: AIDecisionLog
+    function isValidAIDecision(data, decisionId) {
+      return data.keys().hasAll(['id', 'question', 'answer', 'type', 'timestamp', 'ownerId'])
+      && data.keys().hasOnly(['id', 'question', 'answer', 'type', 'timestamp', 'ownerId'])
+      && data.id is string && data.id == decisionId && isValidId(data.id)
+      && data.ownerId is string && data.ownerId == request.auth.uid
+      && data.question is string && data.question.size() <= 4000
+      && data.answer is string && data.answer.size() <= 40000
+      && data.type is string && data.type in ['query', 'cfo_briefing', 'what_if', 'decision']
+      && data.timestamp is string && data.timestamp.size() <= 64;
+    }
+
+    // Owner root profile document
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'monthlyBudget', 'weeklyBudget',
+          'primaryCurrency', 'inputCurrency', 'createdAt', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Transactions
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(txId) && isValidTransaction(incoming(), txId);
+        allow update: if isOwner(userId) && isValidId(txId) && isValidTransaction(incoming(), txId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'amount', 'originalAmount', 'originalCurrency',
+            'category', 'tags', 'notes', 'description', 'date', 'createdAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(txId);
+      }
+
+      // Net Worth Snapshots
+      match /networth/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(entryId) && isValidNetWorth(incoming(), entryId);
+        allow update: if isOwner(userId) && isValidId(entryId) && isValidNetWorth(incoming(), entryId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'cash', 'bankAccounts', 'mobileBanking', 'investments',
+            'crypto', 'realEstate', 'businessEquity', 'receivables', 'liabilities',
+            'netWorth', 'originalCurrencies', 'originalAmounts', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      // Business Monthly Logs
+      match /businesslogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(logId) && isValidBusinessLog(incoming(), logId);
+        allow update: if isOwner(userId) && isValidId(logId) && isValidBusinessLog(incoming(), logId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'businessId', 'businessName', 'businessLogoUrl',
+            'revenue', 'profit', 'burnRate', 'runway', 'customers', 'kpis',
+            'originalCurrencies', 'originalAmounts', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      // Dynamic Businesses Registry (Floraxen Labs, The Last Bench, custom brands)
+      match /businesses/{businessId} {
+        allow get: if isOwner(userId) && isValidId(businessId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(businessId) && isValidBusiness(incoming(), businessId);
+        allow update: if isOwner(userId) && isValidId(businessId) && isValidBusiness(incoming(), businessId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'shortCode', 'tagline', 'logoUrl', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(businessId);
+      }
+
+      // Ventures / Business Ideas
+      match /businessIdeas/{ideaId} {
+        allow get: if isOwner(userId) && isValidId(ideaId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(ideaId) && isValidBusinessIdea(incoming(), ideaId);
+        allow update: if isOwner(userId) && isValidId(ideaId) && isValidBusinessIdea(incoming(), ideaId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'mission', 'vision', 'industry',
+            'targetMarket', 'targetCustomer', 'product', 'revenueModel', 'pricing',
+            'customerSegments', 'distributionChannels', 'competitiveAdvantages',
+            'startupCost', 'monthlyExpenses', 'revenueForecast', 'profitForecast',
+            'breakEven', 'funding', 'notes', 'aiSummary', 'createdAt', 'updatedAt', 'status'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(ideaId);
+      }
+
+      // AI CFO Decision Logs
+      match /aidecisions/{decisionId} {
+        allow get: if isOwner(userId) && isValidId(decisionId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(decisionId) && isValidAIDecision(incoming(), decisionId);
+        allow update: if isOwner(userId) && isValidId(decisionId) && isValidAIDecision(incoming(), decisionId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'question', 'answer', 'type', 'timestamp'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(decisionId);
+      }
+    }
+  }
+}
