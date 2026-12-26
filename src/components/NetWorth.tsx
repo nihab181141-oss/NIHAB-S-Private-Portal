@@ -19,7 +19,7 @@ interface NetWorthProps {
 }
 
 export default function NetWorth({ transactions = [] }: NetWorthProps) {
-  const { rates, primaryCurrency, inputCurrency } = useCurrency();
+  const { rates, primaryCurrency, inputCurrency, setSystemCurrencies } = useCurrency();
   const [history, setHistory] = useState<AssetLiabilityEntry[]>([]);
 
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
@@ -63,18 +63,86 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
     return () => unsub();
   }, []);
 
+  const getTxDisplayAmount = (t: FinancialTransaction) => {
+    if (t.originalAmount !== undefined && t.originalCurrency) {
+      return convertAmount(t.originalAmount, t.originalCurrency, primaryCurrency, rates);
+    }
+    return t.amount || 0;
+  };
+
+  const getNwFieldDisplay = (
+    entry: AssetLiabilityEntry | null,
+    field: keyof NonNullable<AssetLiabilityEntry["originalAmounts"]>
+  ) => {
+    if (!entry) return 0;
+    if (field === "mobileBanking" && entry.mobileBankingApps?.length) {
+      return entry.mobileBankingApps.reduce(
+        (sum, app) =>
+          sum +
+          convertAmount(
+            app.balance || 0,
+            app.currency || primaryCurrency,
+            primaryCurrency,
+            rates
+          ),
+        0
+      );
+    }
+    const origAmt = entry.originalAmounts?.[field];
+    const origCur = entry.originalCurrencies?.[field];
+    if (origAmt !== undefined && origCur) {
+      return convertAmount(origAmt, origCur, primaryCurrency, rates);
+    }
+    const raw = entry[field];
+    return typeof raw === "number" ? raw : 0;
+  };
+
+  const getSnapshotTotals = (entry: AssetLiabilityEntry) => {
+    const cashVal = getNwFieldDisplay(entry, "cash");
+    const bankVal = getNwFieldDisplay(entry, "bankAccounts");
+    const mobileVal = getNwFieldDisplay(entry, "mobileBanking");
+    const invVal = getNwFieldDisplay(entry, "investments");
+    const cryptoVal = getNwFieldDisplay(entry, "crypto");
+    const realEstateVal = getNwFieldDisplay(entry, "realEstate");
+    const bizEqVal = getNwFieldDisplay(entry, "businessEquity");
+    const recvVal = getNwFieldDisplay(entry, "receivables");
+    const liabVal = getNwFieldDisplay(entry, "liabilities");
+    const assetsVal =
+      cashVal +
+      bankVal +
+      mobileVal +
+      invVal +
+      cryptoVal +
+      realEstateVal +
+      bizEqVal +
+      recvVal;
+    return {
+      cash: cashVal,
+      bankAccounts: bankVal,
+      mobileBanking: mobileVal,
+      investments: invVal,
+      crypto: cryptoVal,
+      realEstate: realEstateVal,
+      businessEquity: bizEqVal,
+      receivables: recvVal,
+      liabilities: liabVal,
+      assets: assetsVal,
+      netWorth: assetsVal - liabVal,
+    };
+  };
+
   const activeEntry: AssetLiabilityEntry | null = history[0] || null;
+  const activeTotals = activeEntry ? getSnapshotTotals(activeEntry) : null;
   const lastSnapshotDate = activeEntry ? activeEntry.date : "0000-00-00";
   const subsequentTx = transactions.filter((t) => t.date > lastSnapshotDate);
-  const txRunningAdjustment = subsequentTx.reduce(
-    (acc, t) => (t.type === "income" ? acc + t.amount : acc - t.amount),
-    0
-  );
+  const txRunningAdjustment = subsequentTx.reduce((acc, t) => {
+    const amt = getTxDisplayAmount(t);
+    return t.type === "income" ? acc + amt : acc - amt;
+  }, 0);
 
-  const displayNetWorth = (activeEntry ? activeEntry.netWorth : 0) + txRunningAdjustment;
-  const displayAssets =
-    (activeEntry ? activeEntry.netWorth + activeEntry.liabilities : 0) + txRunningAdjustment;
-  const displayLiabilities = activeEntry ? activeEntry.liabilities : 0;
+  const displayNetWorth = (activeTotals ? activeTotals.netWorth : 0) + txRunningAdjustment;
+  const displayAssets = (activeTotals ? activeTotals.assets : 0) + txRunningAdjustment;
+  const displayLiabilities = activeTotals ? activeTotals.liabilities : 0;
 
   const addMobileApp = (defaultName = "") => {
     setMobileBankingApps((prev) => {
@@ -266,39 +334,23 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
   };
 
   const allocation = (() => {
-    if (!activeEntry) {
+    if (!activeTotals) {
       return txRunningAdjustment > 0
         ? [{ name: "Cash", val: txRunningAdjustment, shade: "bg-ink", pct: 100 }]
         : [];
     }
-    const mobileVal = activeEntry.mobileBankingApps?.length
-      ? activeEntry.mobileBankingApps.reduce(
-          (sum, app) => sum + convertAmount(app.balance || 0, app.currency || primaryCurrency, primaryCurrency, rates),
-          0
-        )
-      : activeEntry.mobileBanking;
-    const total =
-      activeEntry.cash +
-      activeEntry.bankAccounts +
-      mobileVal +
-      activeEntry.investments +
-      activeEntry.crypto +
-      activeEntry.realEstate +
-      activeEntry.businessEquity +
-      activeEntry.receivables +
-      Math.max(0, txRunningAdjustment);
-
+    const total = activeTotals.assets + Math.max(0, txRunningAdjustment);
     if (total <= 0) return [];
 
     return [
-      { name: "Cash", val: activeEntry.cash, shade: "bg-ink" },
-      { name: "Bank Accounts", val: activeEntry.bankAccounts, shade: "bg-ink/85" },
-      { name: "Mobile Banking", val: mobileVal, shade: "bg-ink/70" },
-      { name: "Investments", val: activeEntry.investments, shade: "bg-ink/55" },
-      { name: "Crypto", val: activeEntry.crypto, shade: "bg-ink/40" },
-      { name: "Real Estate", val: activeEntry.realEstate, shade: "bg-track" },
-      { name: "Business Equity", val: activeEntry.businessEquity, shade: "bg-ink/30" },
-      { name: "Receivables", val: activeEntry.receivables, shade: "bg-ink/20" },
+      { name: "Cash", val: activeTotals.cash, shade: "bg-ink" },
+      { name: "Bank Accounts", val: activeTotals.bankAccounts, shade: "bg-ink/85" },
+      { name: "Mobile Banking", val: activeTotals.mobileBanking, shade: "bg-ink/70" },
+      { name: "Investments", val: activeTotals.investments, shade: "bg-ink/55" },
+      { name: "Crypto", val: activeTotals.crypto, shade: "bg-ink/40" },
+      { name: "Real Estate", val: activeTotals.realEstate, shade: "bg-track" },
+      { name: "Business Equity", val: activeTotals.businessEquity, shade: "bg-ink/30" },
+      { name: "Receivables", val: activeTotals.receivables, shade: "bg-ink/20" },
     ]
       .filter((i) => i.val > 0)
       .map((i) => ({ ...i, pct: Math.round((i.val / total) * 100) }));
@@ -316,13 +368,35 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
 
   return (
     <div id="networth-ledger-panel" className="space-y-6 text-ink pb-4">
-      <div>
-        <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
-          Net Worth
-        </h1>
-        <p className="text-[14px] text-ink-secondary mt-1">
-          Track assets, liabilities, and historical snapshots in {primaryCurrency}.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
+            Net Worth
+          </h1>
+          <p className="text-[14px] text-ink-secondary mt-1">
+            Track assets, liabilities, and historical snapshots in {primaryCurrency}.
+          </p>
+        </div>
+        <div
+          className="inline-flex items-center gap-0.5 p-0.5 rounded-[12px] bg-sage-soft self-start sm:self-auto shrink-0"
+          role="group"
+          aria-label="Display currency"
+        >
+          {SUPPORTED_CURRENCIES.map((cur) => (
+            <button
+              key={cur.code}
+              type="button"
+              onClick={() => setSystemCurrencies(cur.code, cur.code)}
+              className={`px-2.5 py-1.5 rounded-[9px] text-[11px] font-semibold transition-all cursor-pointer ${
+                primaryCurrency === cur.code
+                  ? "bg-nav text-white shadow-xs"
+                  : "text-ink-secondary hover:text-ink"
+              }`}
+            >
+              {cur.code}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Hero White Net Worth Card */}
@@ -409,44 +483,47 @@ export default function NetWorth({ transactions = [] }: NetWorthProps) {
               </div>
             ) : (
               <div className="space-y-2.5">
-                {history.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="os-row-sage px-4 py-4 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-[15px] font-semibold text-ink tabular-nums">
-                        {formatMoney(entry.netWorth, primaryCurrency)}
+                {history.map((entry) => {
+                  const snap = getSnapshotTotals(entry);
+                  return (
+                    <div
+                      key={entry.id}
+                      className="os-row-sage px-4 py-4 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[15px] font-semibold text-ink tabular-nums">
+                          {formatMoney(snap.netWorth, primaryCurrency)}
+                        </div>
+                        <div className="text-[12px] text-ink-secondary tabular-nums mt-0.5">
+                          {entry.date} · Debt {formatMoney(snap.liabilities, primaryCurrency)}
+                        </div>
+                        <div className="text-[11px] text-ink-muted tabular-nums mt-0.5 truncate">
+                          Cash {formatMoney(snap.cash, primaryCurrency)} · Bank{" "}
+                          {formatMoney(snap.bankAccounts, primaryCurrency)} · MFS{" "}
+                          {formatMoney(snap.mobileBanking, primaryCurrency)}
+                          {entry.mobileBankingApps && entry.mobileBankingApps.length > 0
+                            ? ` (${entry.mobileBankingApps.map((a) => a.name).join(", ")})`
+                            : ""}
+                        </div>
                       </div>
-                      <div className="text-[12px] text-ink-secondary tabular-nums mt-0.5">
-                        {entry.date} · Debt {formatMoney(entry.liabilities, primaryCurrency)}
-                      </div>
-                      <div className="text-[11px] text-ink-muted tabular-nums mt-0.5 truncate">
-                        Cash {formatMoney(entry.cash, primaryCurrency)} · Bank{" "}
-                        {formatMoney(entry.bankAccounts, primaryCurrency)} · MFS{" "}
-                        {formatMoney(entry.mobileBanking, primaryCurrency)}
-                        {entry.mobileBankingApps && entry.mobileBankingApps.length > 0
-                          ? ` (${entry.mobileBankingApps.map((a) => a.name).join(", ")})`
-                          : ""}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => populateFields(entry)}
+                          className="px-3 py-1.5 rounded-[12px] bg-card text-[12px] font-medium text-ink hover:bg-sage cursor-pointer transition-colors"
+                        >
+                          Load
+                        </button>
+                        <button
+                          onClick={() => handleDeleteEntry(entry.id)}
+                          aria-label="Delete snapshot"
+                          className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-bg transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={15} />
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        onClick={() => populateFields(entry)}
-                        className="px-3 py-1.5 rounded-[12px] bg-card text-[12px] font-medium text-ink hover:bg-sage cursor-pointer transition-colors"
-                      >
-                        Load
-                      </button>
-                      <button
-                        onClick={() => handleDeleteEntry(entry.id)}
-                        aria-label="Delete snapshot"
-                        className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-bg transition-colors cursor-pointer"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

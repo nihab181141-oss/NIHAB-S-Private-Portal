@@ -22,7 +22,8 @@ import {
   DollarSign,
   Target,
   CheckSquare,
-  Sparkles,
+  Bot,
+  Clock,
   Box,
   TrendingUp,
   AlertCircle,
@@ -226,7 +227,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
             { id: "board", label: "Notes", icon: Edit3 },
             { id: "finance", label: "Budget", icon: DollarSign },
             { id: "tasks", label: "Tasks", icon: CheckSquare },
-            { id: "ai", label: "AI Analysis", icon: Sparkles },
+            { id: "ai", label: "AI Analysis", icon: Bot },
           ].map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -500,7 +501,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
                 Track project-specific milestones and future tasks right alongside your strategy notes.
               </p>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-sage-soft text-ink-secondary px-3.5 py-1.5 rounded-full">
-                <Sparkles size={13} />
+                <Clock size={13} />
                 Coming soon in next update
               </span>
             </div>
@@ -526,7 +527,7 @@ export default function BusinessIdeaWorkspace({ ideaId, onBack }: WorkspaceProps
                   disabled={isGeneratingAI}
                   className="os-btn-primary px-5 py-2.5 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shrink-0"
                 >
-                  <Sparkles size={15} />
+                  <Bot size={15} />
                   <span>
                     {isGeneratingAI
                       ? "Analyzing..."

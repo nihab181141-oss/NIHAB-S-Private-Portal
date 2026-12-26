@@ -14,9 +14,9 @@ import { formatMoney, getCurrency, convertAmount } from "../utils/currency";
 import {
   RefreshCw,
   Cpu,
-  ListRestart,
   ChevronRight,
-  Sparkles,
+  Bot,
+  ShieldCheck,
   Scale,
   TrendingUp,
   AlertCircle,
@@ -549,14 +549,19 @@ export default function CFOAdvisor({
       : 1;
 
   return (
-    <div id="cfo-intelligence-pane" className="space-y-5 sm:space-y-6 w-full pb-8 text-left">
+    <div
+      id="cfo-intelligence-pane"
+      className={`w-full text-left flex flex-col gap-3 sm:gap-4 ${
+        activeTab === "chat" ? "flex-1 min-h-[calc(100dvh-100px)] pb-0" : "pb-8"
+      }`}
+    >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 shrink-0">
         <div className="min-w-0">
-          <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
+          <h1 className="text-[clamp(1.6rem,4vw,2.15rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
             AI CFO Advisor
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-[13px] sm:text-sm text-ink-secondary mt-0.5">
             যে কোনো প্রশ্ন করুন—সব উত্তর পাবেন{" "}
             <strong className="text-ink font-semibold">বাংলায়</strong> ও{" "}
             <strong className="text-ink font-semibold">
@@ -567,10 +572,10 @@ export default function CFOAdvisor({
         </div>
 
         {/* Segmented Tab Control */}
-        <div className="inline-flex bg-sage-soft p-1 rounded-2xl w-full sm:w-auto self-start overflow-x-auto max-w-full no-scrollbar">
+        <div className="inline-flex bg-sage-soft p-1 rounded-2xl w-full sm:w-auto self-start overflow-x-auto max-w-full no-scrollbar shrink-0">
           {[
             { id: "chat" as const, label: "AI Chat", icon: MessageSquare },
-            { id: "cfo" as const, label: "CFO Audit", icon: Sparkles },
+            { id: "cfo" as const, label: "CFO Audit", icon: ShieldCheck },
             { id: "decision" as const, label: "Decisions", icon: Scale },
             { id: "twin" as const, label: "Digital Twin", icon: TrendingUp },
           ].map((tab) => (
@@ -591,16 +596,16 @@ export default function CFOAdvisor({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className={`w-full ${activeTab === "chat" ? "flex-1 flex flex-col min-h-0" : "space-y-5"}`}>
         {/* Main AI Workspace */}
-        <div className="lg:col-span-2 space-y-5 min-w-0">
-          {/* TAB 0: BUILT-IN OPEN AI CHAT ASSISTANT */}
+        <div className={`min-w-0 ${activeTab === "chat" ? "flex-1 flex flex-col min-h-0" : "space-y-5"}`}>
+          {/* TAB 0: BUILT-IN OPEN AI CHAT ASSISTANT — FULL PAGE */}
           {activeTab === "chat" && (
-            <div className="os-card-white p-4 sm:p-6 flex flex-col min-h-[520px] max-h-[74vh] min-w-0 overflow-hidden">
-              <div className="flex items-center justify-between gap-3 pb-4 border-b border-divider shrink-0">
+            <div className="os-card-white p-4 sm:p-6 flex flex-col h-[calc(100dvh-215px)] sm:h-[calc(100dvh-190px)] lg:h-[calc(100dvh-175px)] min-h-[420px] w-full min-w-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-divider shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-2xl bg-sage flex items-center justify-center text-ink shrink-0">
-                    <Sparkles size={17} />
+                    <Bot size={17} />
                   </div>
                   <div className="min-w-0">
                     <h2 className="text-[16px] font-semibold text-ink truncate">
@@ -625,9 +630,10 @@ export default function CFOAdvisor({
               </div>
 
               {/* Messages Stream */}
-              <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1 custom-scrollbar">
+              <div className="flex-1 overflow-y-auto py-4 sm:py-6 px-1 custom-scrollbar">
+                <div className="max-w-4xl mx-auto w-full min-h-full flex flex-col space-y-4">
                 {chatMessages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center py-8 px-2 space-y-5">
+                  <div className="flex-1 flex flex-col items-center justify-center text-center py-8 px-2 space-y-6">
                     <div className="space-y-1.5 max-w-md">
                       <h3 className="text-[16px] font-semibold text-ink">
                         কীভাবে সাহায্য করতে পারি, নিহাব?
@@ -689,6 +695,7 @@ export default function CFOAdvisor({
                 )}
 
                 <div ref={chatEndRef} />
+                </div>
               </div>
 
               {/* Chat Composer */}
@@ -697,29 +704,31 @@ export default function CFOAdvisor({
                   e.preventDefault();
                   sendChatMessage();
                 }}
-                className="pt-3 border-t border-divider flex items-end gap-2 shrink-0"
+                className="pt-3.5 border-t border-divider shrink-0"
               >
-                <textarea
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      sendChatMessage();
-                    }
-                  }}
-                  placeholder="বাংলা, Banglish বা English-এ যা খুশি জিজ্ঞেস করুন..."
-                  rows={1}
-                  className="os-input flex-1 py-3 px-4 text-sm resize-none min-h-[46px] max-h-32 leading-snug"
-                />
-                <button
-                  type="submit"
-                  disabled={chatLoading || !chatInput.trim()}
-                  aria-label="Send message"
-                  className="os-btn-primary w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  <Send size={17} />
-                </button>
+                <div className="max-w-4xl mx-auto w-full flex items-end gap-2.5">
+                  <textarea
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        sendChatMessage();
+                      }
+                    }}
+                    placeholder="বাংলা, Banglish বা English-এ যা খুশি জিজ্ঞেস করুন..."
+                    rows={1}
+                    className="os-input flex-1 py-3 px-4 text-sm resize-none min-h-[48px] max-h-36 leading-snug"
+                  />
+                  <button
+                    type="submit"
+                    disabled={chatLoading || !chatInput.trim()}
+                    aria-label="Send message"
+                    className="os-btn-primary w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    <Send size={18} />
+                  </button>
+                </div>
               </form>
             </div>
           )}
@@ -1076,67 +1085,6 @@ export default function CFOAdvisor({
               )}
             </div>
           )}
-        </div>
-
-        {/* Consultation Archives */}
-        <div>
-          <div className="os-card-white p-5 sm:p-6 lg:sticky lg:top-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <h2 className="text-[15px] font-semibold text-ink">Archives</h2>
-                <span className="text-xs font-semibold bg-ink text-card px-2 py-0.5 rounded-full tabular-nums">
-                  {decisionLogs.length}
-                </span>
-              </div>
-              <ListRestart size={16} className="text-ink-muted" />
-            </div>
-
-            {decisionLogs.length === 0 ? (
-              <p className="py-10 text-center text-xs text-ink-muted">
-                No consultations saved yet.
-              </p>
-            ) : (
-              <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
-                {decisionLogs.map((log) => (
-                  <button
-                    key={log.id}
-                    type="button"
-                    onClick={() => {
-                      if (log.type === "cfo_briefing") {
-                        setActiveTab("cfo");
-                        setCfoBriefing(log.answer);
-                      } else if (log.type === "decision") {
-                        setActiveTab("decision");
-                        setDecisionAnswer(log.answer);
-                      } else if (log.type === "what_if") {
-                        setActiveTab("twin");
-                        setTwinInsights(log.answer.split("=== JSON")[0]);
-                        try {
-                          const jsonPart = log.answer.split("=== JSON GRAPH DATAFEED ===\n")[1];
-                          if (jsonPart) setTwinProjections(JSON.parse(jsonPart));
-                        } catch {
-                          // ignore malformed JSON
-                        }
-                      }
-                    }}
-                    className="os-row-sage w-full p-3.5 text-left cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="text-[11px] font-semibold bg-card text-ink px-2 py-0.5 rounded-full capitalize">
-                        {log.type.replace("_", " ")}
-                      </span>
-                      <span className="text-[11px] text-ink-muted tabular-nums">
-                        {new Date(log.timestamp).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <p className="text-xs font-medium text-ink line-clamp-2 leading-snug">
-                      {log.question}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>

@@ -29,6 +29,9 @@ import {
   BusinessIdea,
   BusinessLog,
   FinancialTransaction,
+  ReserveEntry,
+  CustomReserve,
+  CustomReserveEntry,
   UserProfile,
 } from "../types";
 
@@ -37,7 +40,10 @@ export type CollectionName =
   | "networth"
   | "businesslogs"
   | "aidecisions"
-  | "businessIdeas";
+  | "businessIdeas"
+  | "ahanaReserve"
+  | "reserves"
+  | "reserveEntries";
 
 export interface CollectionTypeMap {
   transactions: FinancialTransaction;
@@ -45,6 +51,9 @@ export interface CollectionTypeMap {
   businesslogs: BusinessLog;
   aidecisions: AIDecisionLog;
   businessIdeas: BusinessIdea;
+  ahanaReserve: ReserveEntry;
+  reserves: CustomReserve;
+  reserveEntries: CustomReserveEntry;
 }
 
 export interface StoredBusiness {
@@ -67,6 +76,9 @@ const COLLECTION_LIMITS: Record<CollectionName | "businesses", number> = {
   businesslogs: 200,
   aidecisions: 120,
   businessIdeas: 120,
+  ahanaReserve: 200,
+  reserves: 60,
+  reserveEntries: 300,
   businesses: 60,
 };
 
@@ -201,7 +213,9 @@ function sortCollection<K extends CollectionName>(
   const list = [...items];
   switch (name) {
     case "transactions":
-      return (list as FinancialTransaction[]).sort((a, b) => {
+    case "ahanaReserve":
+    case "reserveEntries":
+      return (list as { date?: string; createdAt?: string }[]).sort((a, b) => {
         const d = (b.date || "").localeCompare(a.date || "");
         if (d !== 0) return d;
         return (b.createdAt || "").localeCompare(a.createdAt || "");
@@ -216,6 +230,7 @@ function sortCollection<K extends CollectionName>(
         (b.timestamp || "").localeCompare(a.timestamp || "")
       ) as CollectionTypeMap[K][];
     case "businessIdeas":
+    case "reserves":
       return (list as { createdAt?: string }[]).sort((a, b) =>
         (b.createdAt || "").localeCompare(a.createdAt || "")
       ) as CollectionTypeMap[K][];
@@ -293,6 +308,53 @@ function sanitizeForFirestore<K extends CollectionName>(
     const validTypes = ["query", "cfo_briefing", "what_if", "decision"];
     raw.type = validTypes.includes(raw.type) ? raw.type : "query";
     raw.timestamp = String(raw.timestamp || new Date().toISOString()).slice(0, 64);
+  } else if (name === "ahanaReserve") {
+    raw.type = raw.type === "withdraw" ? "withdraw" : "deposit";
+    raw.amount = Number.isFinite(Number(raw.amount)) ? Number(raw.amount) : 0;
+    if (raw.originalAmount !== undefined) {
+      raw.originalAmount = Number.isFinite(Number(raw.originalAmount))
+        ? Number(raw.originalAmount)
+        : 0;
+    }
+    if (raw.originalCurrency !== undefined) {
+      raw.originalCurrency = sanitizeCurrency(raw.originalCurrency);
+    }
+    raw.category = String(raw.category || "Future & Savings").trim().slice(0, 80) || "Future & Savings";
+    raw.location = String(raw.location || "Hand Cash").trim().slice(0, 120) || "Hand Cash";
+    if (raw.source !== undefined) raw.source = String(raw.source).trim().slice(0, 120);
+    if (raw.notes !== undefined) raw.notes = String(raw.notes).slice(0, 2000);
+    raw.date = String(raw.date || new Date().toISOString().slice(0, 10)).slice(0, 32);
+    raw.createdAt = String(raw.createdAt || new Date().toISOString()).slice(0, 64);
+  } else if (name === "reserves") {
+    raw.name = String(raw.name || "Untitled Reserve").trim().slice(0, 100) || "Untitled Reserve";
+    if (raw.purpose !== undefined) raw.purpose = String(raw.purpose).trim().slice(0, 300);
+    if (raw.targetAmount !== undefined) {
+      raw.targetAmount = Number.isFinite(Number(raw.targetAmount))
+        ? Math.max(0, Number(raw.targetAmount))
+        : 0;
+    }
+    if (raw.targetCurrency !== undefined) {
+      raw.targetCurrency = sanitizeCurrency(raw.targetCurrency);
+    }
+    raw.createdAt = String(raw.createdAt || new Date().toISOString()).slice(0, 64);
+    raw.updatedAt = String(raw.updatedAt || new Date().toISOString()).slice(0, 64);
+  } else if (name === "reserveEntries") {
+    raw.reserveId = sanitizeDocId(String(raw.reserveId || "reserve"));
+    raw.type = raw.type === "withdraw" ? "withdraw" : "deposit";
+    raw.amount = Number.isFinite(Number(raw.amount)) ? Number(raw.amount) : 0;
+    if (raw.originalAmount !== undefined) {
+      raw.originalAmount = Number.isFinite(Number(raw.originalAmount))
+        ? Number(raw.originalAmount)
+        : 0;
+    }
+    if (raw.originalCurrency !== undefined) {
+      raw.originalCurrency = sanitizeCurrency(raw.originalCurrency);
+    }
+    if (raw.location !== undefined) raw.location = String(raw.location).trim().slice(0, 120);
+    if (raw.source !== undefined) raw.source = String(raw.source).trim().slice(0, 120);
+    if (raw.notes !== undefined) raw.notes = String(raw.notes).slice(0, 2000);
+    raw.date = String(raw.date || new Date().toISOString().slice(0, 10)).slice(0, 32);
+    raw.createdAt = String(raw.createdAt || new Date().toISOString()).slice(0, 64);
   }
 
   // Filter strictly to blueprint keys to guarantee rules compliance
@@ -320,6 +382,18 @@ function sanitizeForFirestore<K extends CollectionName>(
       "status", "ownerId",
     ],
     aidecisions: ["id", "question", "answer", "type", "timestamp", "ownerId"],
+    ahanaReserve: [
+      "id", "type", "amount", "originalAmount", "originalCurrency",
+      "category", "location", "source", "notes", "date", "createdAt", "ownerId",
+    ],
+    reserves: [
+      "id", "name", "purpose", "targetAmount", "targetCurrency",
+      "createdAt", "updatedAt", "ownerId",
+    ],
+    reserveEntries: [
+      "id", "reserveId", "type", "amount", "originalAmount", "originalCurrency",
+      "location", "source", "notes", "date", "createdAt", "ownerId",
+    ],
   };
 
   const filtered: Record<string, any> = {};
@@ -373,6 +447,7 @@ async function migrateLocalDataOnce(uid: string, email: string): Promise<void> {
         inputCurrency: sanitizeCurrency(localProf.inputCurrency),
         customIncomeCategories: sanitizeCategoryList(localProf.customIncomeCategories),
         customExpenseCategories: sanitizeCategoryList(localProf.customExpenseCategories),
+        customReserveCategories: sanitizeCategoryList(localProf.customReserveCategories),
         createdAt: (localProf.createdAt || new Date().toISOString()).slice(0, 64),
         updatedAt: new Date().toISOString(),
       });
@@ -385,6 +460,9 @@ async function migrateLocalDataOnce(uid: string, email: string): Promise<void> {
       "businesslogs",
       "businessIdeas",
       "aidecisions",
+      "ahanaReserve",
+      "reserves",
+      "reserveEntries",
     ];
     for (const name of names) {
       const localItems = getCollection(name);
@@ -463,6 +541,9 @@ export function enableCloudSync(uid: string, email: string): void {
     "businesslogs",
     "businessIdeas",
     "aidecisions",
+    "ahanaReserve",
+    "reserves",
+    "reserveEntries",
   ];
   names.forEach((name) => {
     const colPath = `users/${uid}/${name}`;
@@ -683,6 +764,7 @@ export function saveLocalProfile(patch: Partial<UserProfile>): UserProfile {
       inputCurrency: sanitizeCurrency(next.inputCurrency),
       customIncomeCategories: sanitizeCategoryList(next.customIncomeCategories),
       customExpenseCategories: sanitizeCategoryList(next.customExpenseCategories),
+      customReserveCategories: sanitizeCategoryList(next.customReserveCategories),
       createdAt: String(next.createdAt || new Date().toISOString()).slice(0, 64),
       updatedAt: new Date().toISOString(),
     };
@@ -795,6 +877,9 @@ export function exportLocalSnapshot(): string {
     businesslogs: getCollection("businesslogs"),
     aidecisions: getCollection("aidecisions"),
     businessIdeas: getCollection("businessIdeas"),
+    ahanaReserve: getCollection("ahanaReserve"),
+    reserves: getCollection("reserves"),
+    reserveEntries: getCollection("reserveEntries"),
   };
   return JSON.stringify(snapshot, null, 2);
 }
@@ -807,6 +892,9 @@ export function clearAllLocalData(): void {
     "businesslogs",
     "aidecisions",
     "businessIdeas",
+    "ahanaReserve",
+    "reserves",
+    "reserveEntries",
   ];
 
   if (uid) {

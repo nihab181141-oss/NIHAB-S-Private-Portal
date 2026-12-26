@@ -196,6 +196,52 @@ export async function resolvePostImageUrl(rawInput: string): Promise<string> {
   return parsed.toString();
 }
 
+export type LogoBgMode = "auto" | "light" | "dark";
+export type LogoFitMode = "auto" | "contain" | "cover";
+
+interface LogoStylePref {
+  bg?: LogoBgMode;
+  fit?: LogoFitMode;
+}
+
+const LOGO_STYLE_KEY = "nihab_business_logo_styles_v1";
+const logoStyleListeners = new Set<() => void>();
+
+export function getBusinessLogoStyle(businessId?: string): { bg: LogoBgMode; fit: LogoFitMode } {
+  if (!businessId || typeof window === "undefined") return { bg: "auto", fit: "auto" };
+  try {
+    const raw = localStorage.getItem(LOGO_STYLE_KEY);
+    if (!raw) return { bg: "auto", fit: "auto" };
+    const map = JSON.parse(raw) as Record<string, LogoStylePref>;
+    const pref = map[businessId];
+    return {
+      bg: pref?.bg === "light" || pref?.bg === "dark" ? pref.bg : "auto",
+      fit: pref?.fit === "cover" || pref?.fit === "contain" ? pref.fit : "auto",
+    };
+  } catch {
+    return { bg: "auto", fit: "auto" };
+  }
+}
+
+export function setBusinessLogoStyle(
+  businessId: string,
+  pref: Partial<{ bg: LogoBgMode; fit: LogoFitMode }>
+): void {
+  if (!businessId || typeof window === "undefined") return;
+  try {
+    const raw = localStorage.getItem(LOGO_STYLE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, LogoStylePref>) : {};
+    map[businessId] = {
+      ...getBusinessLogoStyle(businessId),
+      ...pref,
+    };
+    localStorage.setItem(LOGO_STYLE_KEY, JSON.stringify(map));
+    logoStyleListeners.forEach((cb) => cb());
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface BusinessLogoBadgeProps {
   business?: BusinessDefinition;
   fallbackName?: string;
@@ -203,11 +249,14 @@ interface BusinessLogoBadgeProps {
   size?: "sm" | "md" | "lg";
   active?: boolean;
   className?: string;
+  bgOverride?: LogoBgMode;
+  fitOverride?: LogoFitMode;
 }
 
 /**
  * Renders the business logo image when `logoUrl` is supplied and loads cleanly,
- * otherwise displays a crisp typographic text-mark placeholder.
+ * automatically adjusting width for wordmarks and applying a balanced contrast backing
+ * so white, dark, and colored logos remain clearly visible.
  */
 export function BusinessLogoBadge({
   business,
@@ -216,37 +265,91 @@ export function BusinessLogoBadge({
   size = "md",
   active = false,
   className = "",
+  bgOverride,
+  fitOverride,
 }: BusinessLogoBadgeProps) {
   const effectiveLogo = business?.logoUrl || fallbackLogoUrl;
+  const bizId = business?.id;
   const [imgFailed, setImgFailed] = useState(false);
+  const [aspectKind, setAspectKind] = useState<"square" | "wide" | "tall">("square");
+  const [storedPref, setStoredPref] = useState<{ bg: LogoBgMode; fit: LogoFitMode }>(() =>
+    getBusinessLogoStyle(bizId)
+  );
+
+  useEffect(() => {
+    setStoredPref(getBusinessLogoStyle(bizId));
+    const sync = () => setStoredPref(getBusinessLogoStyle(bizId));
+    logoStyleListeners.add(sync);
+    return () => {
+      logoStyleListeners.delete(sync);
+    };
+  }, [bizId]);
 
   useEffect(() => {
     setImgFailed(false);
+    setAspectKind("square");
   }, [effectiveLogo]);
+
+  const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (!img.naturalWidth || !img.naturalHeight) return;
+    const ratio = img.naturalWidth / img.naturalHeight;
+    if (ratio > 1.35) setAspectKind("wide");
+    else if (ratio < 0.72) setAspectKind("tall");
+    else setAspectKind("square");
+  };
 
   const label =
     business?.shortCode ||
     (fallbackName ? generateShortCode(fallbackName) : "BZ");
   const name = business?.name || fallbackName || "Business";
 
+  const activeBg: LogoBgMode = bgOverride ?? storedPref.bg;
+  const activeFit: LogoFitMode = fitOverride ?? storedPref.fit;
+
+  const isWide = aspectKind === "wide" && activeFit !== "cover";
+
   const sizeClasses =
     size === "sm"
-      ? "h-8 w-8 min-w-[32px] rounded-[10px] text-[10px]"
+      ? isWide
+        ? "h-9 w-[66px] min-w-[66px] rounded-[11px] text-[10.5px]"
+        : "h-9 w-9 min-w-[36px] rounded-[11px] text-[10.5px]"
       : size === "lg"
-      ? "h-12 w-12 min-w-[48px] rounded-[14px] text-[13px]"
-      : "h-10 w-10 min-w-[40px] rounded-[12px] text-[11px]";
+      ? isWide
+        ? "h-14 w-[108px] min-w-[108px] rounded-[16px] text-[14px]"
+        : "h-14 w-14 min-w-[56px] rounded-[16px] text-[14px]"
+      : isWide
+      ? "h-12 w-[88px] min-w-[88px] rounded-[14px] text-[12px]"
+      : "h-12 w-12 min-w-[48px] rounded-[14px] text-[12px]";
+
+  // Balanced neutral mid-tone guarantees both pure white and pure dark transparent PNGs stay visible
+  const bgClass =
+    activeBg === "light"
+      ? "bg-white"
+      : activeBg === "dark"
+      ? "bg-[#121715]"
+      : "bg-[#5e6e68]";
+
+  const imgFitClass =
+    activeFit === "cover"
+      ? "w-full h-full object-cover object-center block"
+      : "w-full h-full object-contain object-center p-1 block";
 
   if (effectiveLogo && !imgFailed) {
     return (
       <div
-        className={`${sizeClasses} overflow-hidden flex items-center justify-center shrink-0 bg-card ring-1 ring-black/8 ${className}`}
+        className={`${sizeClasses} overflow-hidden flex items-center justify-center shrink-0 ${bgClass} ring-1 ${
+          active ? "ring-white/30" : "ring-black/12 dark:ring-white/18"
+        } shadow-xs transition-all ${className}`}
         title={name}
       >
         <img
           src={effectiveLogo}
           alt={`${name} logo`}
+          referrerPolicy="no-referrer"
+          onLoad={handleImageLoad}
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-contain p-0.5"
+          className={imgFitClass}
         />
       </div>
     );

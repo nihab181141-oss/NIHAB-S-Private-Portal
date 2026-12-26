@@ -25,19 +25,30 @@ export const FALLBACK_RATES: Record<string, number> = {
 };
 
 export function normalizeCurrency(code?: string): string {
-  if (code && ALLOWED_CURRENCY_CODES.includes(code as (typeof ALLOWED_CURRENCY_CODES)[number])) {
-    return code;
+  const upper = String(code || "").trim().toUpperCase();
+  if (ALLOWED_CURRENCY_CODES.includes(upper as (typeof ALLOWED_CURRENCY_CODES)[number])) {
+    return upper;
   }
   return "USD";
 }
 
 export function getCurrency(code: string): Currency {
-  return SUPPORTED_CURRENCIES.find(c => c.code === code) || { code: "USD", symbol: "$", name: "US Dollar" };
+  const normalized = normalizeCurrency(code);
+  return SUPPORTED_CURRENCIES.find((c) => c.code === normalized) || {
+    code: "USD",
+    symbol: "$",
+    name: "US Dollar",
+  };
 }
 
 export function formatMoney(amount: number, currencyCode: string): string {
   const currency = getCurrency(currencyCode);
-  return `${currency.symbol}${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const absFormatted = Math.abs(safe).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return safe < 0 ? `-${currency.symbol}${absFormatted}` : `${currency.symbol}${absFormatted}`;
 }
 
 export function convertAmount(
@@ -46,11 +57,23 @@ export function convertAmount(
   toCurrency: string,
   rates: Record<string, number> = FALLBACK_RATES
 ): number {
-  if (!amount || isNaN(amount)) return 0;
-  const fromRate = rates[fromCurrency] || FALLBACK_RATES[fromCurrency] || 1;
-  const toRate = rates[toCurrency] || FALLBACK_RATES[toCurrency] || 1;
+  const safeAmount = Number(amount);
+  if (!Number.isFinite(safeAmount) || safeAmount === 0) return 0;
+
+  const from = normalizeCurrency(fromCurrency);
+  const to = normalizeCurrency(toCurrency);
+  if (from === to) return safeAmount;
+
+  const getRate = (code: string) => {
+    const r = Number(rates?.[code]);
+    if (Number.isFinite(r) && r > 0) return r;
+    return FALLBACK_RATES[code] || 1;
+  };
+
+  const fromRate = getRate(from);
+  const toRate = getRate(to);
   // Convert fromCurrency to base USD, then USD to toCurrency
-  const amountInUSD = amount / fromRate;
+  const amountInUSD = safeAmount / fromRate;
   return amountInUSD * toRate;
 }
 

@@ -12,6 +12,7 @@ export interface UserProfile {
   inputCurrency?: string;   // e.g. "USD" or "BDT"
   customIncomeCategories?: string[];
   customExpenseCategories?: string[];
+  customReserveCategories?: string[];
   createdAt: string;
 }
 
@@ -135,3 +136,43 @@ export interface BusinessIdea {
   updatedAt: string;
   status: "idea" | "researching" | "building" | "testing" | "launching" | "active";
 }
+
+export interface ReserveEntry {
+  id: string;
+  type: "deposit" | "withdraw";
+  amount: number; // Converted to user's primary/reporting currency at entry time
+  originalAmount?: number;
+  originalCurrency?: string; // "BDT" | "USD" | "EUR"
+  category: string; // Purpose/category e.g. Future & Savings, Education, custom
+  location: string; // Where the money is currently kept e.g. Hand Cash, bKash, City Bank FDR
+  source?: string; // Where the cash came from e.g. Personal Cash, Business Profit
+  notes?: string;
+  date: string; // YYYY-MM-DD
+  createdAt: string;
+}
+
+export interface CustomReserve {
+  id: string;
+  name: string;
+  purpose?: string;
+  targetAmount?: number;
+  targetCurrency?: string; // "BDT" | "USD" | "EUR"
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomReserveEntry {
+  id: string;
+  reserveId: string;
+  type: "deposit" | "withdraw";
+  amount: number; // Converted to user's primary currency at entry time
+  originalAmount?: number;
+  originalCurrency?: string; // "BDT" | "USD" | "EUR"
+  location?: string;
+  source?: string;
+  notes?: string;
+  date: string; // YYYY-MM-DD
+  createdAt: string;
+}
+
+

@@ -11,6 +11,9 @@ import {
   AssetLiabilityEntry,
   BusinessLog,
   AIDecisionLog,
+  ReserveEntry,
+  CustomReserve,
+  CustomReserveEntry,
   UserProfile,
 } from "./types";
 import {
@@ -31,6 +34,8 @@ import CFOAdvisor from "./components/CFOAdvisor";
 import Settings from "./components/Settings";
 import FinanceManager from "./components/FinanceManager";
 import BusinessIdeasLab from "./components/BusinessIdeasLab";
+import AhanaReserve from "./components/AhanaReserve";
+import Reserves from "./components/Reserves";
 import LiveLocalClock from "./components/LiveLocalClock";
 
 // Currency context
@@ -45,7 +50,7 @@ import {
   Wallet,
   Building2,
   Briefcase,
-  Sparkles,
+  Bot,
   Settings as SettingsIcon,
   Sun,
   Moon,
@@ -53,6 +58,8 @@ import {
   X,
   LogOut,
   Loader2,
+  Heart,
+  PiggyBank,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -74,9 +81,11 @@ const NAV_ITEMS: NavItem[] = [
   { id: "ledger", label: "Ledger", icon: ArrowLeftRight, group: "portfolio" },
   { id: "finance-manager", label: "Accounts", icon: Coins, group: "portfolio" },
   { id: "networth", label: "Net Worth", icon: Wallet, group: "portfolio" },
+  { id: "ahana-reserve", label: "Ahana Reserve", icon: Heart, group: "portfolio" },
+  { id: "reserves", label: "Reserves", icon: PiggyBank, group: "portfolio" },
   { id: "businessos", label: "Business OS", icon: Building2, group: "business" },
   { id: "business-lab", label: "Ventures", icon: Briefcase, group: "business" },
-  { id: "ai", label: "AI CFO", icon: Sparkles, group: "business" },
+  { id: "ai", label: "AI CFO", icon: Bot, group: "business" },
   { id: "settings", label: "Settings", icon: SettingsIcon, group: "system" },
 ];
 
@@ -145,6 +154,9 @@ export default function App() {
   const [netWorthEntries, setNetWorthEntries] = useState<AssetLiabilityEntry[]>([]);
   const [businessLogs, setBusinessLogs] = useState<BusinessLog[]>([]);
   const [aiDecisions, setAiDecisions] = useState<AIDecisionLog[]>([]);
+  const [reserveEntries, setReserveEntries] = useState<ReserveEntry[]>([]);
+  const [customReserves, setCustomReserves] = useState<CustomReserve[]>([]);
+  const [customReserveEntries, setCustomReserveEntries] = useState<CustomReserveEntry[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
   useEffect(() => {
@@ -153,6 +165,12 @@ export default function App() {
     const unsubNw = subscribeCollection("networth", setNetWorthEntries);
     const unsubBiz = subscribeCollection("businesslogs", setBusinessLogs);
     const unsubAi = subscribeCollection("aidecisions", setAiDecisions);
+    const unsubReserve = subscribeCollection("ahanaReserve", setReserveEntries);
+    const unsubCustomReserves = subscribeCollection("reserves", setCustomReserves);
+    const unsubCustomReserveEntries = subscribeCollection(
+      "reserveEntries",
+      setCustomReserveEntries
+    );
     const unsubProfile = subscribeLocalProfile(setProfile);
 
     return () => {
@@ -160,6 +178,9 @@ export default function App() {
       unsubNw();
       unsubBiz();
       unsubAi();
+      unsubReserve();
+      unsubCustomReserves();
+      unsubCustomReserveEntries();
       unsubProfile();
     };
   }, [authReady, user?.uid]);
@@ -207,6 +228,9 @@ export default function App() {
           netWorthEntries={netWorthEntries}
           businessLogs={businessLogs}
           aiDecisions={aiDecisions}
+          reserveEntries={reserveEntries}
+          customReserves={customReserves}
+          customReserveEntries={customReserveEntries}
           profile={profile}
           theme={theme}
           setTheme={setTheme}
@@ -225,6 +249,9 @@ interface AppShellProps {
   netWorthEntries: AssetLiabilityEntry[];
   businessLogs: BusinessLog[];
   aiDecisions: AIDecisionLog[];
+  reserveEntries: ReserveEntry[];
+  customReserves: CustomReserve[];
+  customReserveEntries: CustomReserveEntry[];
   profile: UserProfile | null;
   theme: "light" | "midnight";
   setTheme: (t: "light" | "midnight") => void;
@@ -252,6 +279,9 @@ function AppShell({
   netWorthEntries,
   businessLogs,
   aiDecisions,
+  reserveEntries,
+  customReserves,
+  customReserveEntries,
   profile,
   theme,
   setTheme,
@@ -543,11 +573,25 @@ function AppShell({
       </aside>
 
       {/* Main Content Workspace */}
-      <main className="flex-1 min-w-0 px-3.5 pt-3.5 pb-8 sm:px-6 sm:pt-5 md:px-8 lg:px-8 xl:px-12 lg:py-7 xl:py-8">
-        <div className="w-full max-w-[1380px] mx-auto">
+      <main
+        className={`flex-1 min-w-0 ${
+          activeTab === "ai"
+            ? "px-3 pt-3 pb-3 sm:px-5 sm:pt-4 sm:pb-4 lg:px-6 lg:py-4 flex flex-col min-h-[100dvh]"
+            : "px-3.5 pt-3.5 pb-8 sm:px-6 sm:pt-5 md:px-8 lg:px-8 xl:px-12 lg:py-7 xl:py-8"
+        }`}
+      >
+        <div
+          className={`w-full mx-auto ${
+            activeTab === "ai" ? "max-w-none flex-1 flex flex-col min-h-0" : "max-w-[1380px]"
+          }`}
+        >
           {/* Shared Brand & Live Local Clock Header (on all pages outside Overview, which renders its hero header) */}
           {activeTab !== "dashboard" && (
-            <header className="flex items-center justify-between mb-5 lg:mb-6 pt-1 gap-3">
+            <header
+              className={`flex items-center justify-between pt-1 gap-3 ${
+                activeTab === "ai" ? "mb-3 lg:mb-4 shrink-0" : "mb-5 lg:mb-6"
+              }`}
+            >
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button
                   type="button"
@@ -557,17 +601,25 @@ function AppShell({
                 >
                   <Menu size={18} strokeWidth={2} />
                 </button>
-                <img
-                  src={theme === "midnight" ? "/logo-light.png" : "/logo-dark.png"}
-                  alt="Nihab's Portal"
-                  className="w-9 h-9 sm:w-10 sm:h-10 object-contain bg-transparent shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="font-display text-[16px] font-bold tracking-[-0.02em] text-ink truncate leading-tight">
-                    Nihab Al Mahjabin
+                <button
+                  type="button"
+                  onClick={() => navigate("dashboard")}
+                  aria-label="Go to Overview"
+                  title="Go to Overview"
+                  className="flex items-center gap-2.5 sm:gap-3 min-w-0 text-left cursor-pointer rounded-2xl pr-2 py-0.5 transition-opacity hover:opacity-80 active:opacity-70"
+                >
+                  <img
+                    src={theme === "midnight" ? "/logo-light.png" : "/logo-dark.png"}
+                    alt="Nihab's Portal"
+                    className="w-9 h-9 sm:w-10 sm:h-10 object-contain bg-transparent shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-display text-[16px] font-bold tracking-[-0.02em] text-ink truncate leading-tight">
+                      Nihab Al Mahjabin
+                    </div>
+                    <LiveLocalClock prefix={currentNavItem.label} />
                   </div>
-                  <LiveLocalClock prefix={currentNavItem.label} />
-                </div>
+                </button>
               </div>
               <button
                 type="button"
@@ -588,6 +640,7 @@ function AppShell({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className={activeTab === "ai" ? "flex-1 flex flex-col min-h-0" : undefined}
             >
               {activeTab === "dashboard" && (
                 <Dashboard
@@ -597,6 +650,9 @@ function AppShell({
                   netWorthEntries={netWorthEntries}
                   businessLogs={businessLogs}
                   aiDecisions={aiDecisions}
+                  reserveEntries={reserveEntries}
+                  customReserves={customReserves}
+                  customReserveEntries={customReserveEntries}
                   onNavigate={navigate}
                   theme={theme}
                   onToggleTheme={() => setTheme(theme === "light" ? "midnight" : "light")}
@@ -612,6 +668,14 @@ function AppShell({
 
               {activeTab === "networth" && (
                 <NetWorth transactions={transactions} />
+              )}
+
+              {activeTab === "ahana-reserve" && (
+                <AhanaReserve entries={reserveEntries} profile={profile} />
+              )}
+
+              {activeTab === "reserves" && (
+                <Reserves reserves={customReserves} entries={customReserveEntries} />
               )}
 
               {activeTab === "businessos" && <BusinessOS />}
@@ -656,7 +720,12 @@ function AppShell({
               style={{ boxShadow: "var(--shadow-dock)" }}
             >
               <div className="flex items-center justify-between gap-3 px-2 pt-2 pb-5 mb-2 border-b border-white/10">
-                <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => navigate("dashboard")}
+                  aria-label="Go to Overview"
+                  className="flex items-center gap-3 min-w-0 text-left cursor-pointer transition-opacity hover:opacity-85"
+                >
                   <BrandMark size={38} />
                   <div className="min-w-0">
                     <div className="font-display text-[15px] font-bold tracking-[-0.02em] text-white truncate">
@@ -666,7 +735,7 @@ function AppShell({
                       Wealth & Business
                     </div>
                   </div>
-                </div>
+                </button>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}

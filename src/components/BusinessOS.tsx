@@ -37,7 +37,7 @@ import { convertAmount, formatMoney, SUPPORTED_CURRENCIES } from "../utils/curre
 type BusinessFilter = "all" | string;
 
 export default function BusinessOS() {
-  const { rates, primaryCurrency, inputCurrency } = useCurrency();
+  const { rates, primaryCurrency, inputCurrency, setSystemCurrencies } = useCurrency();
   const [businesses, setBusinesses] = useState<BusinessDefinition[]>([]);
   const [logs, setLogs] = useState<BusinessLog[]>([]);
   const [selectedFilter, setSelectedFilter] = useState<BusinessFilter>("all");
@@ -247,7 +247,7 @@ export default function BusinessOS() {
   return (
     <div id="business-os-dashboard" className="space-y-5 sm:space-y-6 text-left w-full pb-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
             Business OS
@@ -256,12 +256,34 @@ export default function BusinessOS() {
             Track revenue, profit, burn rate, and clients for each business separately or combined.
           </p>
         </div>
-        {savedNotice && (
-          <div className="inline-flex items-center gap-2 text-xs font-medium text-positive bg-positive-bg px-3.5 py-2 rounded-2xl self-start">
-            <CheckCircle2 size={14} />
-            <span>{savedNotice}</span>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div
+            className="inline-flex items-center gap-0.5 p-0.5 rounded-[12px] bg-sage-soft"
+            role="group"
+            aria-label="Display currency"
+          >
+            {SUPPORTED_CURRENCIES.map((cur) => (
+              <button
+                key={cur.code}
+                type="button"
+                onClick={() => setSystemCurrencies(cur.code, cur.code)}
+                className={`px-2.5 py-1.5 rounded-[9px] text-[11px] font-semibold transition-all cursor-pointer ${
+                  primaryCurrency === cur.code
+                    ? "bg-nav text-white shadow-xs"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                {cur.code}
+              </button>
+            ))}
           </div>
-        )}
+          {savedNotice && (
+            <div className="inline-flex items-center gap-2 text-xs font-medium text-positive bg-positive-bg px-3.5 py-2 rounded-2xl">
+              <CheckCircle2 size={14} />
+              <span>{savedNotice}</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Business Portfolio Selector & Manage Entry Button */}
@@ -278,11 +300,11 @@ export default function BusinessOS() {
           title="Tap to add a new business or edit names & logos"
         >
           <div
-            className={`h-10 w-10 min-w-[40px] rounded-[12px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+            className={`h-12 w-12 min-w-[48px] rounded-[14px] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
               selectedFilter === "all" ? "bg-white text-[#111312]" : "bg-card text-ink"
             }`}
           >
-            <Layers size={18} />
+            <Layers size={20} />
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold truncate">All Businesses</div>

@@ -37,7 +37,7 @@ import {
 } from "../utils/currency";
 
 export default function Transactions() {
-  const { rates, primaryCurrency, inputCurrency } = useCurrency();
+  const { rates, primaryCurrency, inputCurrency, setSystemCurrencies } = useCurrency();
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
@@ -95,13 +95,20 @@ export default function Transactions() {
     setAddingCustom(false);
   };
 
+  const getTxDisplayAmount = (t: FinancialTransaction) => {
+    if (t.originalAmount !== undefined && t.originalCurrency) {
+      return convertAmount(t.originalAmount, t.originalCurrency, primaryCurrency, rates);
+    }
+    return t.amount || 0;
+  };
+
   const totalIncome = transactions
     .filter((t) => t.type === "income")
-    .reduce((sum, t) => sum + t.amount, 0);
+    .reduce((sum, t) => sum + getTxDisplayAmount(t), 0);
 
   const totalExpense = transactions
     .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + t.amount, 0);
+    .reduce((sum, t) => sum + getTxDisplayAmount(t), 0);
 
   const netSavingsRate =
     totalIncome > 0
@@ -153,7 +160,7 @@ export default function Transactions() {
   return (
     <div id="ledger-tracker" className="space-y-6 text-ink pb-4">
       {/* Page Title */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
             Finance Ledger
@@ -161,6 +168,26 @@ export default function Transactions() {
           <p className="text-[14px] text-ink-secondary mt-1">
             Track daily income, expenses, and savings rate in {primaryCurrency}.
           </p>
+        </div>
+        <div
+          className="inline-flex items-center gap-0.5 p-0.5 rounded-[12px] bg-sage-soft self-start sm:self-auto shrink-0"
+          role="group"
+          aria-label="Display currency"
+        >
+          {SUPPORTED_CURRENCIES.map((cur) => (
+            <button
+              key={cur.code}
+              type="button"
+              onClick={() => setSystemCurrencies(cur.code, cur.code)}
+              className={`px-2.5 py-1.5 rounded-[9px] text-[11px] font-semibold transition-all cursor-pointer ${
+                primaryCurrency === cur.code
+                  ? "bg-nav text-white shadow-xs"
+                  : "text-ink-secondary hover:text-ink"
+              }`}
+            >
+              {cur.code}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -470,13 +497,13 @@ export default function Transactions() {
                         }`}
                       >
                         {tx.type === "income" ? "+" : "-"}
-                        {formatMoney(tx.amount, primaryCurrency)}
+                        {formatMoney(getTxDisplayAmount(tx), primaryCurrency)}
                       </div>
                       {tx.originalCurrency &&
                         tx.originalCurrency !== primaryCurrency &&
                         tx.originalAmount !== undefined && (
                           <div className="text-[11px] text-ink-muted tabular-nums">
-                            {tx.originalCurrency} {tx.originalAmount.toLocaleString()}
+                            {formatMoney(tx.originalAmount, tx.originalCurrency)}
                           </div>
                         )}
                     </div>

@@ -16,6 +16,8 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import BusinessIdeaWorkspace from "./BusinessIdeaWorkspace";
+import { useCurrency } from "../context/CurrencyContext";
+import { formatMoney } from "../utils/currency";
 
 const STATUS_FILTERS: { id: string; label: string }[] = [
   { id: "all", label: "All" },
@@ -27,6 +29,7 @@ const STATUS_FILTERS: { id: string; label: string }[] = [
 ];
 
 export default function BusinessIdeasLab() {
+  const { primaryCurrency } = useCurrency();
   const [ideas, setIdeas] = useState<BusinessIdea[]>([]);
   const [newIdeaName, setNewIdeaName] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -105,7 +108,7 @@ export default function BusinessIdeasLab() {
         <div className="os-card-sage p-4 sm:p-5 col-span-2 sm:col-span-1 min-w-0 overflow-hidden">
           <span className="text-xs font-medium text-ink-secondary block">Forecasted Rev/Mo</span>
           <span className="os-kpi text-[clamp(1.45rem,4.6vw,2rem)] text-ink mt-2 block break-words">
-            ${totalForecast.toLocaleString()}
+            {formatMoney(totalForecast, primaryCurrency)}
           </span>
         </div>
       </div>

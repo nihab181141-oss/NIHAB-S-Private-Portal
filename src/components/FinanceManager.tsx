@@ -24,12 +24,14 @@ import {
 } from "../services/localStore";
 import { getCategoriesForType, saveCustomCategory } from "../utils/categories";
 import { useCurrency } from "../context/CurrencyContext";
-import { convertAmount } from "../utils/currency";
+import { convertAmount, formatMoney, SUPPORTED_CURRENCIES } from "../utils/currency";
 import { FinancialTransaction, UserProfile } from "../types";
 
 export interface LocalFinanceEntry {
   id: string;
   amount: number;
+  originalAmount: number;
+  originalCurrency: string;
   type: "income" | "expense";
   category: string;
   description: string;
@@ -77,7 +79,7 @@ interface FinanceManagerProps {
 }
 
 export default function FinanceManager({ transactions }: FinanceManagerProps) {
-  const { rates, primaryCurrency } = useCurrency();
+  const { rates, primaryCurrency, inputCurrency, setSystemCurrencies } = useCurrency();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [editingEntry, setEditingEntry] = useState<LocalFinanceEntry | null>(null);
 
@@ -86,17 +88,27 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
     return () => unsub();
   }, []);
 
-  const entries: LocalFinanceEntry[] = (transactions || []).map((t) => ({
-    id: t.id,
-    amount: t.originalAmount ?? t.amount,
-    type: t.type,
-    category: t.category,
-    description: t.description || t.notes || "Untitled Transaction",
-    date: t.date,
-    notes: t.notes || "",
-    currencySymbol: currencyCodeToSymbol[t.originalCurrency || "USD"] || "$",
-    createdAt: t.createdAt,
-  }));
+  const entries: LocalFinanceEntry[] = (transactions || []).map((t) => {
+    const origCur = t.originalCurrency || "USD";
+    const origAmt = t.originalAmount !== undefined ? t.originalAmount : t.amount;
+    const displayAmt =
+      t.originalAmount !== undefined && t.originalCurrency
+        ? convertAmount(t.originalAmount, t.originalCurrency, primaryCurrency, rates)
+        : t.amount;
+    return {
+      id: t.id,
+      amount: displayAmt,
+      originalAmount: origAmt,
+      originalCurrency: origCur,
+      type: t.type,
+      category: t.category,
+      description: t.description || t.notes || "Untitled Transaction",
+      date: t.date,
+      notes: t.notes || "",
+      currencySymbol: currencyCodeToSymbol[origCur] || "$",
+      createdAt: t.createdAt,
+    };
+  });
 
   const [amount, setAmount] = useState("");
   const [type, setType] = useState<"income" | "expense">("expense");
@@ -104,7 +116,15 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [notes, setNotes] = useState("");
-  const [currencySymbol, setCurrencySymbol] = useState("৳");
+  const [currencySymbol, setCurrencySymbol] = useState(
+    currencyCodeToSymbol[inputCurrency] || "৳"
+  );
+
+  useEffect(() => {
+    if (!editingEntry) {
+      setCurrencySymbol(currencyCodeToSymbol[inputCurrency] || "৳");
+    }
+  }, [inputCurrency, editingEntry]);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
@@ -130,13 +150,13 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
 
   const handleEditClick = (entry: LocalFinanceEntry) => {
     setEditingEntry(entry);
-    setAmount(entry.amount.toString());
+    setAmount(entry.originalAmount.toString());
     setType(entry.type);
     setCategory(entry.category);
     setDescription(entry.description);
     setDate(entry.date);
     setNotes(entry.notes || "");
-    setCurrencySymbol(entry.currencySymbol || "৳");
+    setCurrencySymbol(entry.currencySymbol || currencyCodeToSymbol[primaryCurrency] || "৳");
     setFormError(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -215,13 +235,35 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
 
   return (
     <div className="space-y-6 text-ink pb-4">
-      <div>
-        <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
-          Finance Manager
-        </h1>
-        <p className="text-[14px] text-ink-secondary mt-1">
-          Create, edit, search, and categorize income and expenses across currencies.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[clamp(1.85rem,5.2vw,2.35rem)] font-bold tracking-[-0.032em] leading-[1.06] text-ink">
+            Finance Manager
+          </h1>
+          <p className="text-[14px] text-ink-secondary mt-1">
+            Create, edit, search, and categorize income and expenses in {primaryCurrency}.
+          </p>
+        </div>
+        <div
+          className="inline-flex items-center gap-0.5 p-0.5 rounded-[12px] bg-sage-soft self-start sm:self-auto shrink-0"
+          role="group"
+          aria-label="Display currency"
+        >
+          {SUPPORTED_CURRENCIES.map((cur) => (
+            <button
+              key={cur.code}
+              type="button"
+              onClick={() => setSystemCurrencies(cur.code, cur.code)}
+              className={`px-2.5 py-1.5 rounded-[9px] text-[11px] font-semibold transition-all cursor-pointer ${
+                primaryCurrency === cur.code
+                  ? "bg-nav text-white shadow-xs"
+                  : "text-ink-secondary hover:text-ink"
+              }`}
+            >
+              {cur.code}
+            </button>
+          ))}
+        </div>
       </div>
 
       <AnimatePresence>
@@ -250,8 +292,7 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
               balance >= 0 ? "text-ink" : "text-negative"
             }`}
           >
-            {currencySymbol}
-            {balance.toLocaleString()}
+            {formatMoney(balance, primaryCurrency)}
           </div>
         </div>
 
@@ -261,8 +302,7 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
             <ArrowUpRight size={16} className="text-positive shrink-0" />
           </div>
           <div className="os-kpi text-[clamp(1.4rem,3.8vw,1.9rem)] text-positive mt-3 break-words">
-            {currencySymbol}
-            {totalIncome.toLocaleString()}
+            {formatMoney(totalIncome, primaryCurrency)}
           </div>
         </div>
 
@@ -272,8 +312,7 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
             <ArrowDownRight size={16} className="text-negative shrink-0" />
           </div>
           <div className="os-kpi text-[clamp(1.4rem,3.8vw,1.9rem)] text-negative mt-3 break-words">
-            {currencySymbol}
-            {totalExpense.toLocaleString()}
+            {formatMoney(totalExpense, primaryCurrency)}
           </div>
         </div>
       </div>
@@ -524,15 +563,21 @@ export default function FinanceManager({ transactions }: FinanceManagerProps) {
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-divider shrink-0">
-                    <span
-                      className={`text-[15px] font-semibold tabular-nums ${
-                        item.type === "income" ? "text-positive" : "text-ink"
-                      }`}
-                    >
-                      {item.type === "income" ? "+" : "-"}
-                      {item.currencySymbol}
-                      {item.amount.toLocaleString()}
-                    </span>
+                    <div className="text-left sm:text-right">
+                      <span
+                        className={`text-[15px] font-semibold tabular-nums block ${
+                          item.type === "income" ? "text-positive" : "text-ink"
+                        }`}
+                      >
+                        {item.type === "income" ? "+" : "-"}
+                        {formatMoney(item.amount, primaryCurrency)}
+                      </span>
+                      {item.originalCurrency !== primaryCurrency && (
+                        <span className="text-[11px] text-ink-muted tabular-nums block">
+                          {formatMoney(item.originalAmount, item.originalCurrency)}
+                        </span>
+                      )}
+                    </div>
 
                     <div className="flex items-center gap-1">
                       <button

@@ -20,10 +20,14 @@ import {
 import {
   BusinessDefinition,
   BusinessLogoBadge,
+  LogoBgMode,
+  LogoFitMode,
   generateShortCode,
   upsertBusiness,
   removeBusiness,
   resolvePostImageUrl,
+  getBusinessLogoStyle,
+  setBusinessLogoStyle,
 } from "../config/businesses";
 
 interface ManageBusinessesModalProps {
@@ -50,6 +54,8 @@ export default function ManageBusinessesModal({
   const [shortCode, setShortCode] = useState("");
   const [logoInput, setLogoInput] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
+  const [logoBg, setLogoBg] = useState<LogoBgMode>("auto");
+  const [logoFit, setLogoFit] = useState<LogoFitMode>("auto");
   const [resolving, setResolving] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -67,6 +73,8 @@ export default function ManageBusinessesModal({
     setShortCode("");
     setLogoInput("");
     setPreviewUrl("");
+    setLogoBg("auto");
+    setLogoFit("auto");
     setErrorMsg(null);
     setStatusMsg(null);
     setResolving(false);
@@ -85,6 +93,9 @@ export default function ManageBusinessesModal({
     setShortCode(biz.shortCode);
     setLogoInput(biz.logoUrl || "");
     setPreviewUrl(biz.logoUrl || "");
+    const pref = getBusinessLogoStyle(biz.id);
+    setLogoBg(pref.bg);
+    setLogoFit(pref.fit);
   };
 
   const handleResolvePreview = async (raw?: string) => {
@@ -140,6 +151,7 @@ export default function ManageBusinessesModal({
         shortCode: shortCode.trim() || generateShortCode(cleanName),
         logoUrl: finalLogo || undefined,
       });
+      setBusinessLogoStyle(saved.id, { bg: logoBg, fit: logoFit });
 
       onBusinessSaved(saved, isNew);
       setEditingId(null);
@@ -272,18 +284,64 @@ export default function ManageBusinessesModal({
                   </div>
 
                   {/* Live Preview Card */}
-                  <div className="os-card-sage-soft p-4 flex items-center gap-3.5">
-                    <BusinessLogoBadge business={draftPreviewBiz} size="lg" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[15px] font-semibold text-ink truncate">
-                        {draftPreviewBiz.name}
-                      </div>
-                      <div className="text-xs text-ink-secondary mt-0.5 truncate">
-                        {previewUrl
-                          ? "Hosted logo preview active"
-                          : `Text mark "${draftPreviewBiz.shortCode}" shown until logo is added`}
+                  <div className="os-card-sage-soft p-4 space-y-3">
+                    <div className="flex items-center gap-3.5">
+                      <BusinessLogoBadge
+                        business={draftPreviewBiz}
+                        size="lg"
+                        bgOverride={logoBg}
+                        fitOverride={logoFit}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[15px] font-semibold text-ink truncate">
+                          {draftPreviewBiz.name}
+                        </div>
+                        <div className="text-xs text-ink-secondary mt-0.5 truncate">
+                          {previewUrl
+                            ? "Hosted logo preview active"
+                            : `Text mark "${draftPreviewBiz.shortCode}" shown until logo is added`}
+                        </div>
                       </div>
                     </div>
+
+                    {previewUrl && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-divider/70">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-ink-secondary">Backdrop:</span>
+                          {(["auto", "light", "dark"] as LogoBgMode[]).map((mode) => (
+                            <button
+                              key={mode}
+                              type="button"
+                              onClick={() => setLogoBg(mode)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize cursor-pointer transition-colors ${
+                                logoBg === mode
+                                  ? "bg-nav text-white"
+                                  : "bg-card text-ink-secondary hover:text-ink"
+                              }`}
+                            >
+                              {mode === "auto" ? "Neutral" : mode}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-ink-secondary">Fit:</span>
+                          {(["contain", "cover"] as LogoFitMode[]).map((mode) => (
+                            <button
+                              key={mode}
+                              type="button"
+                              onClick={() => setLogoFit(mode)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                                logoFit === mode || (logoFit === "auto" && mode === "contain")
+                                  ? "bg-nav text-white"
+                                  : "bg-card text-ink-secondary hover:text-ink"
+                              }`}
+                            >
+                              {mode === "contain" ? "Fit" : "Fill"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
